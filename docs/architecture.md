@@ -14,14 +14,23 @@ backend (NestJS + TypeORM)           ← 本仓库
 MySQL 8
 ```
 
+## 核心设计原则
+
+- **结算权威在服务端**：对局状态由后端进程内 `GameSessionStore` 维护（sessionId = UUID），前端只提交操作；回合结束时服务端在同一事务内写 `game_record` + 游戏明细 + 统计（唯一入口 `GameRecordService.recordRound()`），以 `session_id` 唯一索引幂等
+- **首期限制**：会话存内存 ⇒ 服务重启丢局、不支持断线续局、单实例部署；多实例需引入 Redis 等共享会话存储
+- **扩展方式**：公共 game-record 模块只依赖 `RoundDetailWriter` 接口，各游戏模块注册自己的 writer，新增游戏不改公共实体与公共模块
+
 ## 模块划分
 
 | 模块 | 职责 | 状态 |
 |---|---|---|
 | `common/` | 通用工具、共享能力 | 待建 |
-| `blackjack/` | 21 点规则、回合管理 | 待建 |
-| `running-fast/` | 跑得快规则、回合管理 | 待建 |
-| `game-record/` | 对局记录、统计 | 待建 |
+| `player/` | 玩家实体与信息 | 待建 |
+| `auth/` | 注册 / 登录、JWT 签发与校验 | 待建 |
+| `blackjack/` | 21 点规则、会话状态、回合管理 | 待建 |
+| `running-fast/` | 跑得快规则、会话状态、回合管理 | 待建 |
+| `game-record/` | 对局记录唯一写入入口、历史查询 | 待建 |
+| `stats/` | 玩家游戏统计 | 待建 |
 
 不同游戏业务规则相互独立，共享能力通过明确的模块接口提供。
 
@@ -29,7 +38,8 @@ MySQL 8
 
 - NestJS 12（ESM：相对导入以 `.js` 结尾，测试用 Vitest）
 - `ConfigModule` 全局启用，配置项从 `.env` 读取
-- TypeORM + mysql2，`autoLoadEntities` 开启，`synchronize` 由 `DB_SYNCHRONIZE` 控制
+- TypeORM + mysql2，`autoLoadEntities` 开启，`synchronize` 固定 `false`，**建表一律走 TypeORM migration（基线迁移随首批评审决策落地）**；生产环境代码层面强制校验 `synchronize` 关闭
+- 全局 `SnakeNamingStrategy`（列名 snake_case）
 - API 统一前缀 `/api`，已开启 CORS
 - Lint 使用 oxlint（`npm run lint`）
 - 独立 Git 仓库已初始化（`main` 分支，仓库级身份配置）

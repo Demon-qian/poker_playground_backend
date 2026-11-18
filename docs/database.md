@@ -5,16 +5,43 @@
 ## 基本信息
 
 - 数据库：MySQL 8
-- 库名：`poker_playground`（utf8mb4 / utf8mb4_unicode_ci）
-- ORM：TypeORM
+- 库名：`poker_playground`
+- 字符集 / 排序规则：`utf8mb4` / `utf8mb4_unicode_ci`
+  - 维持 `unicode_ci`（建库语句与现库一致，重建为 `0900_ai_ci` 收益有限）；用户名大小写不敏感由 ci 排序规则保证，首尾空格在应用层 trim 归一化
+- ORM：TypeORM（mysql2 driver），全局启用 `SnakeNamingStrategy`（列名 snake_case）
+- 通用约定：
+  - **所有整型主键 / 外键统一 `INT UNSIGNED`**（对局表增长最快），外键两侧类型必须完全一致
+  - 时间列统一 `datetime(3)`（毫秒精度），应用与 MySQL 会话时区统一 UTC
 - 连接配置：见 `.env`（`DB_HOST` / `DB_PORT` / `DB_USERNAME` / `DB_PASSWORD` / `DB_DATABASE`）
 
-## 已确认决策（2026-11-18）
+## 已确认决策（2026-11-18，含评审采纳项）
 
-1. **对局细节拆表**：每款游戏独立明细表（而非公共 JSON 列），因后续会持续新增游戏。代价：每新增一个游戏 = 新表 + 新实体 + 迁移
-2. **统计建表**：`player_game_stats` 冗余统计表，与 `game_record` 写入同事务维护
-3. **玩家身份**：注册登录功能（用户名 + 密码，JWT）
-4. **对局细节只记结果快照**（手牌、下注等），不记操作流水；将来需要回放再加 `game_action` 表
+1. **对局细节拆表**：每款游戏独立明细表，公共实体零改动（新增游戏不改公共表 / 公共实体）
+2. **统计建表**：`player_game_stats`，与对局写入同事务维护
+3. **玩家身份**：注册登录（用户名 + 密码，JWT）
+4. **对局细节只记结果快照**，不记操作流水；需要回放再加 `game_action` 表
+5. **结算权威在服务端**：对局状态由后端维护（首期进程内会话存储），前端只提交操作，不提交结果；服务端依据权威状态计算结果并落库
+6. **结算幂等**：`game_record.session_id` 唯一索引作幂等键，重复结算请求返回首次结果
+7. **记录不可变**：`game_record` 及明细表写入后不更新、不删除；账号注销走软删 / 匿名化（未实现）
+8. **三表写入收敛为唯一入口** `GameRecordService.recordRound()`（内部 `DataSource.transaction`），其他模块禁止直接写这三张表
+9. **首期限制（显式接受）**：会话存内存，服务重启丢局；不支持断线续局；单实例部署，多实例需引入 Redis / 共享会话存储
+
+## 对局状态与结算设计
+
+```text
+前端                      后端
+ │ POST /blackjack/sessions │  创建会话（内存 GameSessionStore，sessionId=UUID）
+ │◄── sessionId + 初始状态 ──│
+ │ POST .../actions         │  提交操作（hit / stand 等，不含结果）
+ │◄── 操作后状态 ───────────│
+ │        （回合结束时）      │  服务端在同一事务内：
+ │                          │   recordRound() → game_record + 明细 + stats upsert
+ │◄── 终局状态 + result ────│
+```
+
+- 快照字段（`player_final_hand` 等）由服务端从会话权威状态生成，前端无从伪造结果
+- `session_id` 同时是落库幂等键：唯一索引兜底，任何路径的重复写入被数据库拒绝，应用层捕获后返回首次结果
+- 明细表不设 `bet_amount` / 得分列：`rules.md` 首期无投注系统；跑得快得分规则未定稿，定稿后再加列（配合迁移）
 
 ## ER 关系
 
@@ -22,7 +49,7 @@
 player 1 ──── N game_record 1 ──── 1 blackjack_round
                     │
                     └──── 1 ──── 1 running_fast_round
-player 1 ──── N player_game_stats（UNIQUE(player_id, game_type)）
+player 1 ──── N player_game_stats（PK = (player_id, game_type)）
 ```
 
 ## 表结构
@@ -31,30 +58,33 @@ player 1 ──── N player_game_stats（UNIQUE(player_id, game_type)）
 
 | 字段 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| `id` | `int` | PK, AUTO_INCREMENT | |
-| `username` | `varchar(50)` | NOT NULL, UNIQUE | 登录名 |
-| `password_hash` | `varchar(255)` | NOT NULL | bcrypt 哈希，绝不存明文 |
+| `id` | `int unsigned` | PK, AUTO_INCREMENT | |
+| `username` | `varchar(50)` | NOT NULL, UNIQUE | 登录名；注册时 trim，大小写不敏感（ci 排序规则） |
+| `password_hash` | `varchar(255)` | NOT NULL | bcrypt（10 rounds）；实体列 `select: false`，登录时 `addSelect` 显式取 |
 | `nickname` | `varchar(50)` | NOT NULL | 展示昵称 |
-| `created_at` | `datetime` | NOT NULL | TypeORM `CreateDateColumn` |
-| `updated_at` | `datetime` | NOT NULL | TypeORM `UpdateDateColumn` |
+| `created_at` | `datetime(3)` | NOT NULL | TypeORM `CreateDateColumn` |
+| `updated_at` | `datetime(3)` | NOT NULL | TypeORM `UpdateDateColumn` |
 
-### `game_record` 对局公共记录
+### `game_record` 对局公共记录（不可变，只增不改不删）
 
 | 字段 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| `id` | `int` | PK, AUTO_INCREMENT | |
+| `id` | `int unsigned` | PK, AUTO_INCREMENT | 游标分页锚点 |
+| `session_id` | `varchar(36)` | NOT NULL, UNIQUE | 对局会话 ID（UUID），结算幂等键 |
 | `game_type` | `varchar(20)` | NOT NULL | `'blackjack'` / `'running-fast'`，枚举校验放应用层 |
-| `player_id` | `int` | NOT NULL, FK → player.id | |
-| `result` | `varchar(10)` | NOT NULL | `win` / `lose` / `draw` |
-| `started_at` | `datetime` | NOT NULL | 对局开始 |
-| `ended_at` | `datetime` | NOT NULL | 对局结束 |
-| `created_at` / `updated_at` | `datetime` | NOT NULL | TypeORM 自动管理 |
+| `player_id` | `int unsigned` | NOT NULL, FK → player.id | |
+| `result` | `varchar(20)` | NOT NULL | `win` / `lose` / `draw`；21 点 push 记为 `draw`（与 rules.md 对齐） |
+| `started_at` | `datetime(3)` | NOT NULL | 对局开始 |
+| `ended_at` | `datetime(3)` | NOT NULL | 对局结束 |
+| `created_at` | `datetime(3)` | NOT NULL | 历史列表排序 / 分页字段 |
 
 索引：
 
 | 索引 | 字段 | 用途 |
 |---|---|---|
-| `idx_record_player_type_time` | `(player_id, game_type, created_at)` | 历史查询 / 统计核对主路径 |
+| `uk_record_session` | `UNIQUE (session_id)` | 幂等 |
+| `idx_record_player_type_time` | `(player_id, game_type, created_at)` | 分游戏历史查询 |
+| `idx_record_player_time` | `(player_id, created_at)` | 跨游戏混合历史（大厅入口） |
 
 外键：`player_id` → `player.id`（RESTRICT）
 
@@ -62,10 +92,8 @@ player 1 ──── N player_game_stats（UNIQUE(player_id, game_type)）
 
 | 字段 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| `id` | `int` | PK, AUTO_INCREMENT | |
-| `game_record_id` | `int` | NOT NULL, UNIQUE, FK → game_record.id | 1:1 关联，级联删除 |
-| `bet_amount` | `int` | NOT NULL, DEFAULT 0 | 下注额 |
-| `player_final_hand` | `json` | NOT NULL | 玩家最终手牌快照，如 `[{"rank":"A","suit":"S"}]` |
+| `game_record_id` | `int unsigned` | PK, FK → game_record.id ON DELETE CASCADE | 直接作主键，无冗余自增 id |
+| `player_final_hand` | `json` | NOT NULL | 玩家最终手牌快照 |
 | `dealer_final_hand` | `json` | NOT NULL | 庄家最终手牌快照 |
 | `player_final_score` | `smallint` | NOT NULL | 玩家最终点数 |
 | `dealer_final_score` | `smallint` | NOT NULL | 庄家最终点数 |
@@ -74,33 +102,36 @@ player 1 ──── N player_game_stats（UNIQUE(player_id, game_type)）
 
 | 字段 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| `id` | `int` | PK, AUTO_INCREMENT | |
-| `game_record_id` | `int` | NOT NULL, UNIQUE, FK → game_record.id | 1:1 关联，级联删除 |
-| `my_score` | `int` | NOT NULL | 本局自己得分 |
-| `final_hand` | `json` | NOT NULL | 自己最终手牌快照 |
-| `opponents` | `json` | NOT NULL | 对手快照，如 `[{"nickname":"x","remaining":3}]` |
+| `game_record_id` | `int unsigned` | PK, FK → game_record.id ON DELETE CASCADE | 直接作主键 |
+| `final_hand` | `json` | NOT NULL | 真人玩家最终手牌快照 |
+| `opponents` | `json` | NOT NULL | 对手快照 `[{"botId":"bot-1","rank":2,"remaining":3}]`；存 bot 标识与名次，不存昵称 |
 
-> `result` 统一放 `game_record`，跑得快首名出完即 `win`，其余 `lose`。
+> **建模假设（显式声明）**：一局 = 一个真人玩家一条记录（对手均为电脑）。将来若支持真人对战 / 排行榜，需引入 `game_id`（一局共享）+ 参与者行模型，属于大改，届时再议。
 
 ### `player_game_stats` 玩家游戏统计
 
 | 字段 | 类型 | 约束 | 说明 |
 |---|---|---|---|
-| `id` | `int` | PK, AUTO_INCREMENT | |
-| `player_id` | `int` | NOT NULL, FK → player.id | |
-| `game_type` | `varchar(20)` | NOT NULL | |
-| `total_games` | `int` | NOT NULL, DEFAULT 0 | |
-| `win_count` | `int` | NOT NULL, DEFAULT 0 | |
-| `lose_count` | `int` | NOT NULL, DEFAULT 0 | |
-| `draw_count` | `int` | NOT NULL, DEFAULT 0 | |
-| `updated_at` | `datetime` | NOT NULL | TypeORM 自动管理 |
+| `player_id` | `int unsigned` | PK（复合）, FK → player.id | |
+| `game_type` | `varchar(20)` | PK（复合） | |
+| `total_games` | `int unsigned` | NOT NULL, DEFAULT 0, CHECK ≥ 0 | |
+| `win_count` | `int unsigned` | NOT NULL, DEFAULT 0, CHECK ≥ 0 | |
+| `lose_count` | `int unsigned` | NOT NULL, DEFAULT 0, CHECK ≥ 0 | |
+| `draw_count` | `int unsigned` | NOT NULL, DEFAULT 0, CHECK ≥ 0 | |
+| `updated_at` | `datetime(3)` | NOT NULL | |
 
-约束与索引：
+约束：
 
-- `UNIQUE (player_id, game_type)`：每玩家每游戏一行
+- 复合主键 `(player_id, game_type)`，每玩家每游戏一行，规避自增代理键
+- `CHECK (win_count + lose_count + draw_count = total_games)`（MySQL 8.0.16+ 强制）
 - 胜率不落库，应用层 `win_count / total_games` 计算
 
-**维护策略**：对局结束写库时在同一事务内完成「插入 `game_record` + 对应明细表 + `INSERT ... ON DUPLICATE KEY UPDATE` 更新统计」，保证 `game_record` 与统计一致。
+**维护策略**：仅 `GameRecordService.recordRound()` 在同一事务内完成「插入 `game_record` + 明细 + `INSERT ... ON DUPLICATE KEY UPDATE` 统计自增」。记录不可变 ⇒ 不存在删除 / 更正回滚统计的问题；对账脚本（从 `game_record` 聚合核对 stats）列为后续可选项。
+
+## JSON 快照约定
+
+- 每个快照对象首字段 `"v": 1`（schema_version），手牌 / 对手表示法变更时递增，历史数据按版本解析
+- JSON 列 NOT NULL 无默认值，插入必须显式给值，DTO 校验覆盖到快照结构
 
 ## TypeORM 实体与模块规划
 
@@ -108,42 +139,46 @@ player 1 ──── N player_game_stats（UNIQUE(player_id, game_type)）
 src/
 ├── player/
 │   ├── player.entity.ts          # PlayerEntity
-│   ├── player.service.ts
-│   └── player.module.ts
+│   ├── player.service.ts / player.module.ts
 ├── auth/
-│   ├── auth.module.ts
-│   ├── auth.service.ts           # register / login / 签发 JWT
-│   ├── auth.controller.ts        # POST /api/auth/register, /api/auth/login
-│   ├── jwt.strategy.ts           # passport-jwt 校验
-│   ├── jwt-auth.guard.ts
+│   ├── auth.module.ts / auth.service.ts / auth.controller.ts
+│   ├── jwt.strategy.ts / jwt-auth.guard.ts
 │   └── dto/
 ├── game-record/
-│   ├── game-record.entity.ts     # GameRecordEntity
-│   ├── blackjack/
-│   │   └── blackjack-round.entity.ts
-│   ├── running-fast/
-│   │   └── running-fast-round.entity.ts
-│   └── game-record.module.ts
+│   ├── game-record.entity.ts     # GameRecordEntity（不含任何明细反向关系）
+│   ├── game-record.service.ts    # recordRound()：唯一写入入口
+│   ├── round-detail-writer.ts    # 接口：{ gameType; write(tx, recordId, detail) }
+│   └── game-record.module.ts     # 各游戏模块注册自己的 writer
+├── blackjack/
+│   ├── blackjack-round.entity.ts # @OneToOne(() => GameRecordEntity, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'game_record_id' })
+│   └── ...（规则、会话）
+├── running-fast/
+│   └── ...（同上模式）
 └── stats/
-    ├── player-game-stats.entity.ts
-    └── stats.service.ts          # 事务内 upsert 统计
+    └── player-game-stats.entity.ts
 ```
 
 要点：
 
-- `game_record` 与各明细表用 TypeORM `@OneToOne(() => BlackjackRoundEntity, { cascade: true })` 关联，明细以 `game_record_id` UNIQUE 保证 1:1
-- 游戏对局接口挂 `JwtAuthGuard`，从 JWT 取 `player_id`，不信任前端传入身份
-- 手牌 JSON 快照在实体中以 `json` 列 + 应用层 DTO 校验（`class-validator`）
+- **关系方向**：明细表持有关系（`@JoinColumn({ name: 'game_record_id' })`），`GameRecordEntity` 不反向引用明细 —— 新增游戏零改动公共实体
+- `onDelete: 'CASCADE'` 写在关系选项里生成 DDL 级联（TypeORM 的 `cascade: true` 是 ORM 层 save/remove 级联，两者不同，此处只需前者）
+- **扩展接口**：公共模块依赖 `RoundDetailWriter` 接口，游戏模块注册自己的 writer，`recordRound()` 内按 `game_type` 分发并强校验 game_type 与明细的一致性（应用层约束，首期不引入数据库级复合外键）
+- 对局接口挂 `JwtAuthGuard`，`player_id` 从 JWT 取，不信任前端传入身份
+- `game_record.session_id` 与内存 `GameSessionStore` 的会话 ID 一一对应
 
 ## 认证方案
 
-- 注册：用户名唯一校验 → bcrypt 加密（10 rounds）→ 入库
-- 登录：校验 bcrypt → 签发 JWT（有效期建议 7 天）
-- `.env` 新增：`JWT_SECRET`（必填）、`JWT_EXPIRES_IN`（默认 `7d`）
-- 密码哈希永不返回给前端（实体序列化时剔除 `password_hash`）
+- 注册：username trim 归一化 → 唯一校验 → bcrypt 加密（10 rounds）→ 入库
+- 登录：校验 bcrypt → 签发 JWT（`JWT_EXPIRES_IN`，默认 `7d`）
+- **JWT 取舍（显式声明）**：无状态 7 天 token 无法服务端强制下线，首期接受；需要踢人时再引入刷新 token / 黑名单
+- `JWT_SECRET` 启动时必填校验（缺失直接 fail-fast），`.env.example` 不给示例默认值
+- `password_hash` 列 `select: false`，序列化兜底之外双保险
 
 ## 建表与迁移策略
 
-- 开发期：`DB_SYNCHRONIZE=true` 自动同步建表
-- 正式启用前：改为 `false`，引入 TypeORM migration（`npm run typeorm migration:generate`）
-- 新增游戏时的固定动作：新明细表实体 + 迁移 + 注册到 `game_type` 枚举校验
+- **`synchronize` 固定 `false`**（生产环境代码层面再强制校验关闭），不使用自动同步建表
+- 从第一天起使用 TypeORM migration：
+  1. 实体就绪后 `migration:generate` 生成基线迁移，纳入版本库
+  2. 库变更一律走迁移文件，配合本文档「未经确认不得擅自更改数据库结构」执行
+- 新增游戏的固定动作：新明细表实体 + `migration:generate` + 注册 writer 与 `game_type` 枚举
+- 分页：历史记录用游标分页（`WHERE id < ? ORDER BY id DESC`），不用 OFFSET
