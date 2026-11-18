@@ -19,14 +19,14 @@
 
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
-| GET | `/api/health` | 健康检查 | 待实现 |
+| GET | `/api/health` | 健康检查 → `{ "status": "ok" }` | 已实现 |
 
 ### 认证
 
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
-| POST | `/api/auth/register` | 注册：`{ username, password, nickname }` → 自动登录返回 token | 待实现 |
-| POST | `/api/auth/login` | 登录：`{ username, password }` → `{ access_token }` | 待实现 |
+| POST | `/api/auth/register` | 注册：`{ username, password, nickname }` → `{ access_token, player }` | 已实现 |
+| POST | `/api/auth/login` | 登录：`{ username, password }` → `{ access_token, player }` | 已实现 |
 
 - username 注册时 trim，大小写不敏感（ci 排序规则）
 
@@ -51,5 +51,5 @@
 
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
-| GET | `/api/game-records` | 历史记录，游标分页，可选 `?game_type=` 过滤 | 待实现 |
-| GET | `/api/stats` | 当前玩家各游戏统计（总数 / 胜负平 / 胜率） | 待实现 |
+| GET | `/api/game-records` | 历史记录，游标分页，可选 `?game_type=` `?before_id=` `?limit=` 过滤 → `{ items, next_cursor }` | 已实现 |
+| GET | `/api/stats` | 当前玩家各游戏统计 → `[{ game_type, total_games, win_count, lose_count, draw_count, win_rate }]`，可选 `?game_type=` 取单游戏 | 已实现 |

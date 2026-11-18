@@ -8,7 +8,9 @@
 - 库名：`poker_playground`
 - 字符集 / 排序规则：`utf8mb4` / `utf8mb4_unicode_ci`
   - 维持 `unicode_ci`（建库语句与现库一致，重建为 `0900_ai_ci` 收益有限）；用户名大小写不敏感由 ci 排序规则保证，首尾空格在应用层 trim 归一化
-- ORM：TypeORM（mysql2 driver），全局启用 `SnakeNamingStrategy`（列名 snake_case）
+- ORM：TypeORM（mysql2 driver）
+  - typeorm 1.x 已移除 `SnakeNamingStrategy`：**snake_case 列名由各实体 `@Column({ name })` 显式声明**
+  - **实体层不声明 relation**：避免 join column 与 FK 列重复定义的兼容风险；**外键约束（RESTRICT / CASCADE）由迁移 DDL 保证**，语义与本节要求等效
 - 通用约定：
   - **所有整型主键 / 外键统一 `INT UNSIGNED`**（对局表增长最快），外键两侧类型必须完全一致
   - 时间列统一 `datetime(3)`（毫秒精度），应用与 MySQL 会话时区统一 UTC
@@ -126,45 +128,38 @@ player 1 ──── N player_game_stats（PK = (player_id, game_type)）
 - `CHECK (win_count + lose_count + draw_count = total_games)`（MySQL 8.0.16+ 强制）
 - 胜率不落库，应用层 `win_count / total_games` 计算
 
-**维护策略**：仅 `GameRecordService.recordRound()` 在同一事务内完成「插入 `game_record` + 明细 + `INSERT ... ON DUPLICATE KEY UPDATE` 统计自增」。记录不可变 ⇒ 不存在删除 / 更正回滚统计的问题；对账脚本（从 `game_record` 聚合核对 stats）列为后续可选项。
+**维护策略**：仅 `GameRecordService.recordRound()` 在同一事务内完成「插入 `game_record` + 明细 + 统计自增」。统计自增采用两段式 `INSERT IGNORE` 建行 + `UPDATE` 增量（不使用 `ON DUPLICATE KEY UPDATE`：MySQL 8 行别名语法下旧行列引用有歧义）。记录不可变 ⇒ 不存在删除 / 更正回滚统计的问题；对账脚本（从 `game_record` 聚合核对 stats）列为后续可选项。
 
 ## JSON 快照约定
 
 - 每个快照对象首字段 `"v": 1`（schema_version），手牌 / 对手表示法变更时递增，历史数据按版本解析
 - JSON 列 NOT NULL 无默认值，插入必须显式给值，DTO 校验覆盖到快照结构
 
-## TypeORM 实体与模块规划
+## TypeORM 实体与模块规划（已实现）
 
 ```
 src/
-├── player/
-│   ├── player.entity.ts          # PlayerEntity
-│   ├── player.service.ts / player.module.ts
-├── auth/
-│   ├── auth.module.ts / auth.service.ts / auth.controller.ts
-│   ├── jwt.strategy.ts / jwt-auth.guard.ts
-│   └── dto/
+├── player/                       # PlayerEntity + 模块
+├── auth/                         # 注册/登录、JWT 签发、自研 JwtAuthGuard、@CurrentUser
 ├── game-record/
-│   ├── game-record.entity.ts     # GameRecordEntity（不含任何明细反向关系）
-│   ├── game-record.service.ts    # recordRound()：唯一写入入口
-│   ├── round-detail-writer.ts    # 接口：{ gameType; write(tx, recordId, detail) }
-│   └── game-record.module.ts     # 各游戏模块注册自己的 writer
+│   ├── game-record.entity.ts     # GameRecordEntity（不含任何明细关系）
+│   ├── game-record.service.ts    # recordRound()：唯一写入入口（事务 + 三层幂等）
+│   ├── round-detail-writer.ts    # 接口 + RoundDetailWriterRegistry 注册器
+│   └── game-record.controller.ts # GET /api/game-records 游标分页
 ├── blackjack/
-│   ├── blackjack-round.entity.ts # @OneToOne(() => GameRecordEntity, { onDelete: 'CASCADE' }) @JoinColumn({ name: 'game_record_id' })
-│   └── ...（规则、会话）
-├── running-fast/
-│   └── ...（同上模式）
-└── stats/
-    └── player-game-stats.entity.ts
+│   ├── blackjack-round.entity.ts # game_record_id 作主键
+│   ├── blackjack-round.writer.ts # 明细写入器（含快照结构校验）
+│   └── blackjack.module.ts       # onModuleInit 注册 writer
+├── running-fast/                 # 同上模式
+└── stats/                        # PlayerGameStatsEntity + GET /api/stats
 ```
 
 要点：
 
-- **关系方向**：明细表持有关系（`@JoinColumn({ name: 'game_record_id' })`），`GameRecordEntity` 不反向引用明细 —— 新增游戏零改动公共实体
-- `onDelete: 'CASCADE'` 写在关系选项里生成 DDL 级联（TypeORM 的 `cascade: true` 是 ORM 层 save/remove 级联，两者不同，此处只需前者）
-- **扩展接口**：公共模块依赖 `RoundDetailWriter` 接口，游戏模块注册自己的 writer，`recordRound()` 内按 `game_type` 分发并强校验 game_type 与明细的一致性（应用层约束，首期不引入数据库级复合外键）
-- 对局接口挂 `JwtAuthGuard`，`player_id` 从 JWT 取，不信任前端传入身份
-- `game_record.session_id` 与内存 `GameSessionStore` 的会话 ID 一一对应
+- **扩展方式**：公共模块只依赖 `RoundDetailWriter` 接口；游戏模块实现 writer 并在 `onModuleInit` 时向 `RoundDetailWriterRegistry` 注册，新增游戏不改公共实体与公共模块
+- `recordRound()` 内按 `game_type` 取 writer，写入前强校验明细快照结构（`v` 版本字段 + 卡牌数组）
+- 对局接口挂 `JwtAuthGuard`（自研，无 passport），`player_id` 从 JWT 取，不信任前端传入身份
+- `game_record.session_id` 与内存 `GameSessionStore` 的会话 ID 一一对应（会话存储随游戏逻辑阶段实现）
 
 ## 认证方案
 
@@ -174,11 +169,14 @@ src/
 - `JWT_SECRET` 启动时必填校验（缺失直接 fail-fast），`.env.example` 不给示例默认值
 - `password_hash` 列 `select: false`，序列化兜底之外双保险
 
-## 建表与迁移策略
+## 建表与迁移策略（已落地）
 
-- **`synchronize` 固定 `false`**（生产环境代码层面再强制校验关闭），不使用自动同步建表
-- 从第一天起使用 TypeORM migration：
-  1. 实体就绪后 `migration:generate` 生成基线迁移，纳入版本库
-  2. 库变更一律走迁移文件，配合本文档「未经确认不得擅自更改数据库结构」执行
-- 新增游戏的固定动作：新明细表实体 + `migration:generate` + 注册 writer 与 `game_type` 枚举
+- `synchronize` 固定 `false`（配置层检测到 `DB_SYNCHRONIZE=true` 直接启动失败），不使用自动同步建表
+- 基线迁移 `1760000000000-baseline` 已入库，含全部表 / 索引 / 外键 / CHECK 约束
+  - 注：TypeORM 的 MySQL driver 不会为 `createTable` 生成 CHECK 约束，迁移中以 `ALTER TABLE ... ADD CONSTRAINT` 显式补齐
+- 迁移命令（自研 runner，ESM 原生）：
+  - `npm run migration:run` 执行迁移
+  - `npm run migration:revert` 回滚最近一次
+  - `npm run migration:status` 查看已执行迁移
+- 新增游戏的固定动作：新明细表实体 + 新迁移（`ALTER TABLE` / `CREATE TABLE`）+ 实现 writer 并注册 + `game_type` 枚举登记
 - 分页：历史记录用游标分页（`WHERE id < ? ORDER BY id DESC`），不用 OFFSET
