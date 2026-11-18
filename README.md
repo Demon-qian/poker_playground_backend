@@ -1,0 +1,51 @@
+# Poker Playground 后端
+
+基于 NestJS 12 + TypeScript + TypeORM + MySQL 的扑克游戏集合后端。首期实现 21 点和跑得快。
+
+## 文档索引
+
+| 文档 | 内容 |
+|---|---|
+| [docs/architecture.md](docs/architecture.md) | 架构与模块划分 |
+| [docs/database.md](docs/database.md) | 数据库设计 |
+| [docs/api.md](docs/api.md) | REST API 契约（前后端交界，本仓库为权威方） |
+| [docs/rules.md](docs/rules.md) | 游戏规则细则（**单一事实源**，前端仓库引用此处） |
+| [plans/](plans/) | 阶段计划 |
+
+## 快速开始
+
+### 1. 配置环境变量
+
+编辑 `.env`，填写数据库用户名和密码：
+
+```ini
+DB_USERNAME=你的MySQL用户名
+DB_PASSWORD=你的MySQL密码
+```
+
+### 2. 启动 MySQL 并建库
+
+```bash
+sudo service mysql start
+sudo mysql -e "CREATE DATABASE poker_playground DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```
+
+### 3. 安装依赖并启动
+
+```bash
+npm install
+npm run start:dev   # 开发模式，http://localhost:3000/api
+```
+
+## 常用命令
+
+```bash
+npm run build       # 构建
+npm run lint        # oxlint 静态检查
+npm run test        # 单元测试（Vitest）
+npm run test:e2e    # E2E 测试
+```
+
+## AI 协作约定
+
+见 [AGENTS.md](AGENTS.md)。
