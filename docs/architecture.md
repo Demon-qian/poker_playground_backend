@@ -32,6 +32,7 @@ MySQL 8
 - TypeORM + mysql2，`autoLoadEntities` 开启，`synchronize` 由 `DB_SYNCHRONIZE` 控制
 - API 统一前缀 `/api`，已开启 CORS
 - Lint 使用 oxlint（`npm run lint`）
+- 独立 Git 仓库已初始化（`main` 分支，仓库级身份配置）
 
 ## 文档索引
 
