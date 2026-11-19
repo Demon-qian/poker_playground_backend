@@ -26,12 +26,30 @@ MySQL 8
 |---|---|---|
 | `player/` | 玩家实体 | 已建 |
 | `auth/` | 注册 / 登录、JWT 签发与校验（自研 guard，无 passport） | 已建 |
-| `blackjack/` | 21 点规则、会话状态、回合管理 | 数据层已建（实体 + 明细 writer），对局逻辑待实现 |
-| `running-fast/` | 跑得快规则、会话状态、回合管理 | 数据层已建，对局逻辑待实现（依赖 rules.md 定稿） |
+| `blackjack/` | 21 点规则、会话状态、回合管理 | 已实现（接口/应用/规则/持久分层，会话存内存） |
+| `running-fast/` | 跑得快规则、会话状态、回合管理 | 已实现（规则 2026-11-19 定稿，接口/应用/规则/持久分层，会话存内存） |
 | `game-record/` | 对局记录唯一写入入口、游标分页历史查询 | 已建 |
 | `stats/` | 玩家游戏统计查询 | 已建 |
 
 不同游戏业务规则相互独立，共享能力通过明确的模块接口提供。
+
+## 游戏模块内部分层（2026-11-19 定稿，blackjack / running-fast 均已落地）
+
+```text
+<game>/
+├── <game>.controller.ts   # 接口层：路由、鉴权、参数透传，无业务逻辑
+├── <game>.service.ts      # 应用层：会话生命周期编排与结算落库
+├── rules/                 # 领域层：纯函数，禁止 NestJS/TypeORM/IO 依赖
+├── dto/                   # 请求输入类型
+├── *-round.entity.ts      # 持久层：实体
+└── *-round.writer.ts      # 持久层：明细落盘
+```
+
+- 依赖方向固定：`controller → service → rules / writer`；**rules/ 为纯函数**，可独立单测
+- service 只编排流程与权限校验（对局归属、状态检查），规则计算一律委托 rules/
+- blackjack rules/：`hand`（点数）、`dealer`（庄家策略）、`judge`（胜负）、`deck`（发牌）
+- running-fast rules/：`types`、`deal`（16 张发牌）、`combo`（牌型识别）、`compare`（压制）、`legal-moves`（合法动作枚举）、`strategy`（bot 贪心策略）
+- 新增游戏按同一分层结构实现，规则先在 rules.md 定稿再写代码
 
 ## 基础设施现状
 

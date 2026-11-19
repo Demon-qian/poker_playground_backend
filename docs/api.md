@@ -34,18 +34,30 @@
 
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
-| POST | `/api/blackjack/sessions` | 开局 → `{ sessionId, playerHand, dealerUpcard, ... }` | 待实现 |
-| POST | `/api/blackjack/sessions/:sessionId/actions` | 提交操作 `{ action: 'hit' \| 'stand' }`（最终操作集以 rules.md 定稿为准）→ 操作后状态；回合结束响应含 `result` 与终局快照 | 待实现 |
+| POST | `/api/blackjack/sessions` | 开局 → 状态视图 | 已实现 |
+| POST | `/api/blackjack/sessions/:sessionId/actions` | 提交操作 `{ action: 'hit' \| 'stand' }` → 操作后状态视图 | 已实现 |
 
+- **状态视图**：`{ sessionId, status: 'player_turn' \| 'finished', playerHand, playerScore, dealerHand, dealerScore, result }`
+- 玩家回合 `dealerHand` 仅含庄家明牌（1 张），`dealerScore` 为 `null`；终局返回庄家全部手牌、`dealerScore` 与 `result`（`win` / `lose` / `draw`）
+- 任一方天牌（首两张 21 点）开局即终局并自动结算
 - 非法操作（会话不存在 / 已结束 / 轮次错误）返回 4xx，会话状态不受影响
+- 结算由服务端自动完成（`game_record` + `blackjack_round` + 统计，幂等），无独立结算接口
 - 服务重启后旧会话失效（首期不支持断线续局），前端需引导重新开局
 
 ### 跑得快（需登录）
 
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
-| POST | `/api/running-fast/sessions` | 开局 | 待设计（依赖 rules.md 定稿） |
-| POST | `/api/running-fast/sessions/:sessionId/actions` | 提交出牌 | 待设计（依赖 rules.md 定稿） |
+| POST | `/api/running-fast/sessions` | 开局 → 状态视图 | 已实现 |
+| POST | `/api/running-fast/sessions/:sessionId/actions` | 提交动作 → 状态视图 | 已实现 |
+
+- **动作**：`{ type: 'play', cards: [{ rank, suit }] }` 或 `{ type: 'pass' }`；合法性一律由服务端校验（牌型错误 / 压不起 / 自由出牌权时过牌均 4xx）
+- **状态视图**：`{ sessionId, status: 'player_turn' \| 'finished', playerHand, bots: [{ botId, remaining }], table: { seat, cards, kind } \| null, freeTurn, result, revealedHands }`
+- `freeTurn` 为 true 表示拥有自由出牌权（开局首手或其余两家已连续过牌），**必须出牌不能过**
+- 真人提交动作后，服务端立即推进两名电脑行动（贪心策略），响应直接回到真人回合或终局
+- 终局：第一个出完手牌者获胜，真人赢记 `win` 否则 `lose`；`revealedHands` 揭示两名电脑手牌
+- 结算由服务端自动完成（`game_record` + `running_fast_round` + 统计，幂等），无独立结算接口
+- 服务重启后旧会话失效（首期不支持断线续局），前端需引导重新开局
 
 ### 记录与统计（需登录）
 
