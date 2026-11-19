@@ -1,13 +1,21 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuthModule } from '../auth/auth.module.js';
 import { GameRecordModule, RoundDetailWriterRegistry } from '../game-record/index.js';
 import { RunningFastRoundEntity } from './running-fast-round.entity.js';
 import { RunningFastRoundWriter } from './running-fast-round.writer.js';
+import { RunningFastController } from './running-fast.controller.js';
+import { RunningFastService } from './running-fast.service.js';
 
-/** 数据层就绪模块：跑得快对局逻辑（会话/规则）依赖 rules.md 定稿，后续实现 */
+/**
+ * 跑得快模块：分三层 ——
+ * - controller（接口层）→ service（应用层：三人回合编排）→ rules/（纯函数规则层）+ writer（持久层）
+ * - 依赖 AuthModule 提供登录鉴权，GameRecordModule 提供结算落库
+ */
 @Module({
-  imports: [TypeOrmModule.forFeature([RunningFastRoundEntity]), GameRecordModule],
-  providers: [RunningFastRoundWriter],
+  imports: [TypeOrmModule.forFeature([RunningFastRoundEntity]), GameRecordModule, AuthModule],
+  controllers: [RunningFastController],
+  providers: [RunningFastRoundWriter, RunningFastService],
 })
 export class RunningFastModule implements OnModuleInit {
   constructor(
