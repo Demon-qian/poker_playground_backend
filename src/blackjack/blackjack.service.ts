@@ -64,6 +64,9 @@ export class BlackjackService {
     if (session.status !== 'player_turn') {
       throw new BadRequestException('对局已结束');
     }
+    if (action !== 'hit' && action !== 'stand') {
+      throw new BadRequestException(`无效的操作类型: ${String(action)}`);
+    }
     return action === 'hit' ? this.hit(session) : this.stand(session);
   }
 
@@ -83,8 +86,13 @@ export class BlackjackService {
     return this.finish(session, outcome);
   }
 
-  /** 结算：通过 GameRecordService 幂等落库（game_record + 明细 + 统计），随后移除内存会话 */
+  /**
+   * 结算：先置终态并移除内存会话（并发请求无法二次推进状态），
+   * 再通过 GameRecordService 幂等落库（game_record + 明细 + 统计）。
+   */
   private async finish(session: BlackjackSession, outcome: GameResult): Promise<BlackjackStateView> {
+    session.status = 'finished';
+    this.sessions.delete(session.sessionId);
     await this.gameRecordService.recordRound({
       sessionId: session.sessionId,
       gameType: 'blackjack',
@@ -94,7 +102,6 @@ export class BlackjackService {
       endedAt: new Date(),
       detail: this.toRoundDetail(session),
     });
-    this.sessions.delete(session.sessionId);
     return this.toView(session, true, outcome);
   }
 

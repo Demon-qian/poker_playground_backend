@@ -65,7 +65,15 @@ export function legalMoves(hand: Card[], table: TablePlay | null, seat: SeatId):
   return { isFree, combos, canPass: !isFree };
 }
 
-/** 校验一组牌是否为当前合法动作之一（用于真人出牌校验） */
+const cardKey = (card: Card): string => `${card.rank}-${card.suit}`;
+
+/**
+ * 校验一组牌是否为当前合法动作（用于真人出牌校验）：
+ * 1. 牌型识别合法（identifyCombo）
+ * 2. 每张牌确实在出牌者手上（rank-suit 键，防止出手里没有的牌）
+ * 3. 自由出牌权可出任意牌型；否则必须压过桌上牌
+ * 不再与 enumerateCombos 的代表牌做精确匹配——同点数不同花色均合法
+ */
 export function isLegalPlay(
   hand: Card[],
   table: TablePlay | null,
@@ -76,16 +84,20 @@ export function isLegalPlay(
   if (!combo) {
     return null;
   }
-  return legalMoves(hand, table, seat).combos.some((legal) => sameCards(legal, combo))
-    ? combo
-    : null;
-}
-
-function sameCards(a: Combo, b: Combo): boolean {
-  if (a.cards.length !== b.cards.length) {
-    return false;
+  // 按张数校验手牌归属：每张牌必须真实持有（同一张牌不能出两次）
+  const handCounts = new Map<string, number>();
+  for (const card of hand) {
+    const key = cardKey(card);
+    handCounts.set(key, (handCounts.get(key) ?? 0) + 1);
   }
-  const key = (card: Card) => `${card.rank}-${card.suit}`;
-  const keys = new Set(b.cards.map(key));
-  return a.cards.every((card) => keys.has(key(card)));
+  for (const card of cards) {
+    const key = cardKey(card);
+    const remaining = handCounts.get(key) ?? 0;
+    if (remaining === 0) {
+      return null;
+    }
+    handCounts.set(key, remaining - 1);
+  }
+  const isFree = !table || table.seat === seat;
+  return isFree || canBeat(table.combo, combo) ? combo : null;
 }

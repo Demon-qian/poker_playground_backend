@@ -190,3 +190,36 @@ describe('botChoosePlay', () => {
     expect(botChoosePlay(hand, table, 'bot-2')).toBeNull();
   });
 });
+
+describe('isLegalPlay 同点数不同花色与手牌归属（P0-2）', () => {
+  it('同点数任意花色均可压更小单张（修复前仅代表牌花色合法）', () => {
+    const hand = [c('8', 'S'), c('8', 'H'), c('9')];
+    const table: TablePlay = { seat: 'bot-1', combo: comboOf([c('7', 'D')]) };
+    expect(isLegalPlay(hand, table, 'player', [c('8', 'H')])?.kind).toBe('single');
+    expect(isLegalPlay(hand, table, 'player', [c('8', 'S')])?.kind).toBe('single');
+    expect(isLegalPlay(hand, table, 'player', [c('9')])?.kind).toBe('single');
+  });
+
+  it('顺子不限定花色，只按主点比大小', () => {
+    const hand = [c('4', 'H'), c('5', 'D'), c('6', 'S'), c('7', 'C'), c('8', 'H')];
+    const table: TablePlay = {
+      seat: 'bot-1',
+      combo: comboOf([c('3', 'S'), c('4', 'S'), c('5', 'S'), c('6', 'S'), c('7', 'S')]),
+    };
+    expect(isLegalPlay(hand, table, 'player', hand)?.kind).toBe('straight');
+  });
+
+  it('出手里没有的牌返回 null（手牌归属校验）', () => {
+    const hand = [c('8', 'S'), c('8', 'H')];
+    // 8C 不在手
+    expect(isLegalPlay(hand, null, 'player', [c('8', 'C')])).toBeNull();
+    // 同一张牌出两次（服务层另有重复校验）
+    expect(isLegalPlay(hand, null, 'player', [c('8', 'S'), c('8', 'S')])).toBeNull();
+  });
+
+  it('自由出牌权（上家是自己）可出任意合法牌型', () => {
+    const hand = [c('3')];
+    const table: TablePlay = { seat: 'player', combo: comboOf([c('K')]) };
+    expect(isLegalPlay(hand, table, 'player', [c('3')])?.kind).toBe('single');
+  });
+});

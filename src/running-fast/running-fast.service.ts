@@ -67,12 +67,15 @@ export class RunningFastService {
     if (session.turn !== 'player') {
       throw new BadRequestException('还未轮到你出牌');
     }
+    if (input?.type !== 'play' && input?.type !== 'pass') {
+      throw new BadRequestException(`无效的动作类型: ${String((input as { type?: unknown })?.type)}`);
+    }
 
     this.applyAction(session, 'player', this.toAction(input, session));
 
     // 真人出完手牌直接获胜
     if (session.hands.player.length === 0) {
-      return this.finish(session, 'win');
+      return this.finish(session, 'win', 'player');
     }
 
     // 推进 bot 行动，直到重新轮到真人或对局结束
@@ -106,10 +109,13 @@ export class RunningFastService {
     const cards: Card[] = [];
     for (const item of input) {
       if (
+        !item ||
+        typeof item.rank !== 'string' ||
+        typeof item.suit !== 'string' ||
         !VALID_RANKS.includes(item.rank as Rank) ||
         !VALID_SUITS.includes(item.suit as Card['suit'])
       ) {
-        throw new BadRequestException(`牌不合法: ${item.rank}${item.suit}`);
+        throw new BadRequestException(`牌不合法: ${JSON.stringify(item)}`);
       }
       const key = `${item.rank}-${item.suit}`;
       if (keys.has(key)) {
@@ -144,7 +150,7 @@ export class RunningFastService {
       if (play) {
         this.applyAction(session, seat, { type: 'play', cards: play.cards });
         if (session.hands[seat].length === 0) {
-          await this.finish(session, 'lose');
+          await this.finish(session, 'lose', seat);
           return;
         }
       } else {
@@ -153,13 +159,19 @@ export class RunningFastService {
     }
   }
 
-  /** 结算：通过 GameRecordService 幂等落库（game_record + 明细 + 统计），随后移除内存会话 */
+  /**
+   * 结算：先置终态并移除内存会话（并发请求无法二次推进状态），
+   * 再通过 GameRecordService 幂等落库（game_record + 明细 + 统计）。
+   * winnerSeat 为率先出完手牌者，用于对手名次记录。
+   */
   private async finish(
     session: RunningFastSession,
     result: GameResult,
+    winnerSeat: SeatId,
   ): Promise<RunningFastStateView> {
     session.status = 'finished';
     session.result = result;
+    this.sessions.delete(session.sessionId);
     await this.gameRecordService.recordRound({
       sessionId: session.sessionId,
       gameType: 'running-fast',
@@ -167,17 +179,16 @@ export class RunningFastService {
       result,
       startedAt: session.startedAt,
       endedAt: new Date(),
-      detail: this.toRoundDetail(session, result),
+      detail: this.toRoundDetail(session, winnerSeat),
     });
-    this.sessions.delete(session.sessionId);
     return this.toView(session);
   }
 
-  /** 终局明细：真人剩余手牌 + 两名电脑的名次与剩余张数 */
-  private toRoundDetail(session: RunningFastSession, result: GameResult): RunningFastRoundDetail {
+  /** 终局明细：真人剩余手牌 + 两名电脑的名次与剩余张数（冠军 rank 1，其余 rank 2） */
+  private toRoundDetail(session: RunningFastSession, winnerSeat: SeatId): RunningFastRoundDetail {
     const opponents = BOT_SEATS.map((botId) => ({
       botId,
-      rank: result === 'lose' && session.turn === botId ? 1 : 2,
+      rank: winnerSeat === botId ? 1 : 2,
       remaining: session.hands[botId].length,
     }));
     return {
