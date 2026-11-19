@@ -40,7 +40,8 @@
 - **状态视图**：`{ sessionId, status: 'player_turn' \| 'finished', playerHand, playerScore, dealerHand, dealerScore, result }`
 - 玩家回合 `dealerHand` 仅含庄家明牌（1 张），`dealerScore` 为 `null`；终局返回庄家全部手牌、`dealerScore` 与 `result`（`win` / `lose` / `draw`）
 - 任一方天牌（首两张 21 点）开局即终局并自动结算
-- 非法操作（会话不存在 / 已结束 / 轮次错误）返回 4xx，会话状态不受影响
+- 非法操作（动作类型不合法 / 会话不存在 / 已结束 / 轮次错误）返回 4xx，会话状态不受影响
+- 终局响应 `status` 恒为 `finished`（天牌 / 爆牌 / 停牌三条结算路径一致）
 - 结算由服务端自动完成（`game_record` + `blackjack_round` + 统计，幂等），无独立结算接口
 - 服务重启后旧会话失效（首期不支持断线续局），前端需引导重新开局
 
@@ -51,7 +52,8 @@
 | POST | `/api/running-fast/sessions` | 开局 → 状态视图 | 已实现 |
 | POST | `/api/running-fast/sessions/:sessionId/actions` | 提交动作 → 状态视图 | 已实现 |
 
-- **动作**：`{ type: 'play', cards: [{ rank, suit }] }` 或 `{ type: 'pass' }`；合法性一律由服务端校验（牌型错误 / 压不起 / 自由出牌权时过牌均 4xx）
+- **动作**：`{ type: 'play', cards: [{ rank, suit }] }` 或 `{ type: 'pass' }`；合法性一律由服务端校验（动作类型不合法 / 出手里没有的牌 / 牌型错误 / 压不起 / 自由出牌权时过牌均 4xx）
+- 同点数不同花色均可出（压制只看点数不看花色）；同一张牌不可重复提交
 - **状态视图**：`{ sessionId, status: 'player_turn' \| 'finished', playerHand, bots: [{ botId, remaining }], table: { seat, cards, kind } \| null, freeTurn, result, revealedHands }`
 - `freeTurn` 为 true 表示拥有自由出牌权（开局首手或其余两家已连续过牌），**必须出牌不能过**
 - 真人提交动作后，服务端立即推进两名电脑行动（贪心策略），响应直接回到真人回合或终局
