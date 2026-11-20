@@ -1,29 +1,333 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types.js';
-import { AppModule } from './../src/app.module.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  E2E_DB_NAME,
+  dropTestDatabase,
+  prepareTestDatabase,
+  queryTestDb,
+  truncateTables,
+} from './helpers/e2e-db.js';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication<App>;
+// 必须在导入 AppModule 之前覆盖目标库：dotenv/@nestjs/config 不覆盖已有 process.env
+process.env.DB_DATABASE = E2E_DB_NAME;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+const { AppModule } = await import('../src/app.module.js');
 
-    app = moduleFixture.createNestApplication();
-    await app.init();
+interface AuthResult {
+  access_token: string;
+  player: { id: number; username: string; nickname: string };
+}
+
+/** 跑得快点数权重（与 rules/types.ts RANK_VALUES 一致，仅供测试判压） */
+const RANK_VALUES: Record<string, number> = {
+  '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10,
+  J: 11, Q: 12, K: 13, A: 14, '2': 15,
+};
+
+let app: INestApplication;
+let userSeq = 0;
+
+beforeAll(async () => {
+  await prepareTestDatabase();
+  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = moduleFixture.createNestApplication();
+  // 与 main.ts 保持一致（supertest 不经过 listen，前缀需手动设置）
+  app.setGlobalPrefix('api');
+  await app.init();
+});
+
+afterEach(async () => {
+  await truncateTables();
+});
+
+afterAll(async () => {
+  await app?.close();
+  await dropTestDatabase();
+});
+
+async function registerUser(username?: string): Promise<AuthResult> {
+  userSeq += 1;
+  const name = username ?? `e2e_user_${Date.now()}_${userSeq}`;
+  const res = await request(app.getHttpServer())
+    .post('/api/auth/register')
+    .send({ username: name, password: 'password123', nickname: `玩家${userSeq}` });
+  expect(res.status).toBe(201);
+  return res.body as AuthResult;
+}
+
+describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
+  describe('health 与认证', () => {
+    it('GET /api/health 返回 ok', async () => {
+      const res = await request(app.getHttpServer()).get('/api/health');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ status: 'ok' });
+    });
+
+    it('注册成功返回 token 与玩家信息；重复注册 409；非法参数 400', async () => {
+      const auth = await registerUser();
+      expect(auth.access_token).toBeTruthy();
+      expect(auth.player.username).toMatch(/^e2e_user_/);
+      expect(auth.player).not.toHaveProperty('password');
+
+      // 重复注册（用户名唯一）
+      const dup = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({ username: auth.player.username, password: 'password123', nickname: 'x' });
+      expect(dup.status).toBe(409);
+
+      // 短密码
+      const bad = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({ username: 'e2e_bad_pwd', password: '123', nickname: 'x' });
+      expect(bad.status).toBe(400);
+
+      // 用户名大小写不敏感（ci 排序规则）：换大小写注册同一名字仍 409
+      const ci = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({ username: auth.player.username.toUpperCase(), password: 'password123', nickname: 'x' });
+      expect(ci.status).toBe(409);
+    });
+
+    it('登录成功；密码错误 401', async () => {
+      const auth = await registerUser();
+      const ok = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ username: auth.player.username, password: 'password123' });
+      expect(ok.status).toBe(201);
+      expect(ok.body.access_token).toBeTruthy();
+
+      const wrong = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ username: auth.player.username, password: 'wrong-password' });
+      expect(wrong.status).toBe(401);
+    });
+
+    it('受保护接口：无 token 401，伪造 token 401', async () => {
+      const none = await request(app.getHttpServer()).get('/api/stats');
+      expect(none.status).toBe(401);
+
+      const forged = await request(app.getHttpServer())
+        .get('/api/stats')
+        .set('Authorization', 'Bearer not-a-real-token');
+      expect(forged.status).toBe(401);
+    });
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  describe('21 点全链路', () => {
+    /** 开一个需要真人操作的 21 点会话；天牌开局即终局也会结算落库，返回尝试局数供落库断言 */
+    async function startPlayableBlackjack(
+      token: string,
+    ): Promise<{ sessionId: string; attempts: number }> {
+      for (let i = 1; i <= 20; i++) {
+        const res = await request(app.getHttpServer())
+          .post('/api/blackjack/sessions')
+          .set('Authorization', `Bearer ${token}`);
+        expect(res.status).toBe(201);
+        if (res.body.status === 'player_turn') {
+          return { sessionId: res.body.sessionId as string, attempts: i };
+        }
+      }
+      throw new Error('连续 20 局天牌，概率异常');
+    }
+
+    it('开局 → 非法操作 400 → stand 终局 → 落库与统计一致', async () => {
+      const auth = await registerUser();
+      const { sessionId, attempts } = await startPlayableBlackjack(auth.access_token);
+
+      // 非法动作类型 400，会话不受影响
+      const bogus = await request(app.getHttpServer())
+        .post(`/api/blackjack/sessions/${sessionId}/actions`)
+        .set('Authorization', `Bearer ${auth.access_token}`)
+        .send({ action: 'bogus_action' });
+      expect(bogus.status).toBe(400);
+
+      // stand 结算
+      const final = await request(app.getHttpServer())
+        .post(`/api/blackjack/sessions/${sessionId}/actions`)
+        .set('Authorization', `Bearer ${auth.access_token}`)
+        .send({ action: 'stand' });
+      expect(final.status).toBe(201);
+      expect(final.body.status).toBe('finished');
+      expect(['win', 'lose', 'draw']).toContain(final.body.result);
+      expect(final.body.dealerHand.length).toBeGreaterThanOrEqual(2);
+      expect(final.body.dealerScore).not.toBeNull();
+
+      // 终局后旧会话已移除，再操作 404
+      const again = await request(app.getHttpServer())
+        .post(`/api/blackjack/sessions/${sessionId}/actions`)
+        .set('Authorization', `Bearer ${auth.access_token}`)
+        .send({ action: 'stand' });
+      expect(again.status).toBe(404);
+
+      // 落库与统计（此前天牌重开的终局局也各落一条）
+      const records = await request(app.getHttpServer())
+        .get('/api/game-records?game_type=blackjack')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(records.status).toBe(200);
+      expect(records.body.items).toHaveLength(attempts);
+      expect(records.body.items[0].result).toBe(final.body.result);
+      expect(records.body.next_cursor).toBeNull();
+
+      const stats = await request(app.getHttpServer())
+        .get('/api/stats')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(stats.status).toBe(200);
+      expect(stats.body).toHaveLength(1);
+      expect(stats.body[0]).toMatchObject({
+        game_type: 'blackjack',
+        total_games: attempts,
+        [`${final.body.result}_count`]: 1,
+      });
+    });
+
+    it('不能操作他人的对局（403）', async () => {
+      const owner = await registerUser();
+      const stranger = await registerUser();
+      const { sessionId } = await startPlayableBlackjack(owner.access_token);
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/blackjack/sessions/${sessionId}/actions`)
+        .set('Authorization', `Bearer ${stranger.access_token}`)
+        .send({ action: 'stand' });
+      expect(res.status).toBe(403);
+    });
+
+    it('并发重复操作同一会话：恰好一次结算，game_record 只落一条（P1-2 / 幂等）', async () => {
+      const auth = await registerUser();
+      const { sessionId } = await startPlayableBlackjack(auth.access_token);
+
+      // supertest 对 4xx 响应也会 resolve，按响应状态码断言：恰好一次 2xx，一次 404
+      const statuses = await Promise.all([
+        request(app.getHttpServer())
+          .post(`/api/blackjack/sessions/${sessionId}/actions`)
+          .set('Authorization', `Bearer ${auth.access_token}`)
+          .send({ action: 'stand' })
+          .then((res) => res.status),
+        request(app.getHttpServer())
+          .post(`/api/blackjack/sessions/${sessionId}/actions`)
+          .set('Authorization', `Bearer ${auth.access_token}`)
+          .send({ action: 'stand' })
+          .then((res) => res.status),
+      ]);
+      statuses.sort((a, b) => a - b);
+      expect(statuses).toEqual([201, 404]);
+
+      const rows = await queryTestDb<{ session_id: string; result: string }>(
+        'SELECT session_id, result FROM game_record',
+      );
+      expect(rows).toHaveLength(1);
+      expect(rows[0].session_id).toBe(sessionId);
+    });
+
+    it('session_id 唯一索引兜底：DB 级重复插入被拒绝', async () => {
+      const auth = await registerUser();
+      const { sessionId } = await startPlayableBlackjack(auth.access_token);
+      await request(app.getHttpServer())
+        .post(`/api/blackjack/sessions/${sessionId}/actions`)
+        .set('Authorization', `Bearer ${auth.access_token}`)
+        .send({ action: 'stand' });
+
+      const rows = await queryTestDb<{ id: number; session_id: string }>(
+        'SELECT id, session_id FROM game_record LIMIT 1',
+      );
+      await expect(
+        queryTestDb(
+          `INSERT INTO game_record (session_id, game_type, player_id, result, started_at, ended_at)
+           VALUES (?, 'blackjack', 999999, 'win', NOW(3), NOW(3))`,
+          [rows[0].session_id],
+        ),
+      ).rejects.toMatchObject({ code: 'ER_DUP_ENTRY' });
+    });
   });
 
-  afterEach(async () => {
-    await app.close();
+  describe('跑得快全链路', () => {
+    interface RfView {
+      sessionId: string;
+      status: 'player_turn' | 'finished';
+      playerHand: Array<{ rank: string; suit: string }>;
+      table: { seat: string; cards: Array<{ rank: string; suit: string }>; kind: string } | null;
+      freeTurn: boolean;
+      result: string | null;
+      revealedHands: Record<string, Array<{ rank: string; suit: string }>> | null;
+    }
+
+    async function rfAct(token: string, sessionId: string, body: object) {
+      return request(app.getHttpServer())
+        .post(`/api/running-fast/sessions/${sessionId}/actions`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body);
+    }
+
+    it('自由出牌权时过牌 400；非法牌 400；对局可打到终局且落库统计一致', async () => {
+      const auth = await registerUser();
+
+      const started = await request(app.getHttpServer())
+        .post('/api/running-fast/sessions')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(started.status).toBe(201);
+      let view = started.body as RfView;
+      expect(view.playerHand).toHaveLength(16);
+      expect(view.freeTurn).toBe(true);
+      expect(view.table).toBeNull();
+
+      // 自由出牌权时过牌 400
+      const illegalPass = await rfAct(auth.access_token, view.sessionId, { type: 'pass' });
+      expect(illegalPass.status).toBe(400);
+
+      // 出手里没有的牌 400
+      const ghost = await rfAct(auth.access_token, view.sessionId, {
+        type: 'play',
+        cards: [{ rank: '2', suit: 'X' }],
+      });
+      expect(ghost.status).toBe(400);
+
+      // 打到终局：自由权出最小单张；被压时先试压单张，压不起则过
+      for (let i = 0; i < 60 && view.status !== 'finished'; i++) {
+        let res;
+        if (view.freeTurn) {
+          res = await rfAct(auth.access_token, view.sessionId, {
+            type: 'play',
+            cards: [view.playerHand[0]],
+          });
+        } else {
+          const tableMax = Math.max(...(view.table?.cards ?? []).map((c) => RANK_VALUES[c.rank] ?? 0));
+          const card = view.playerHand.find((c) => (RANK_VALUES[c.rank] ?? 0) > tableMax);
+          res = card
+            ? await rfAct(auth.access_token, view.sessionId, { type: 'play', cards: [card] })
+            : await rfAct(auth.access_token, view.sessionId, { type: 'pass' });
+          if (res.status === 400) {
+            res = await rfAct(auth.access_token, view.sessionId, { type: 'pass' });
+          }
+        }
+        expect(res.status).toBe(201);
+        view = res.body as RfView;
+      }
+      expect(view.status).toBe('finished');
+      expect(['win', 'lose']).toContain(view.result);
+      expect(view.revealedHands).not.toBeNull();
+
+      // 落库：1 条记录 + 明细 + 统计一致
+      const detailRows = await queryTestDb<{ game_record_id: number; final_hand: string }>(
+        'SELECT game_record_id, final_hand FROM running_fast_round',
+      );
+      expect(detailRows).toHaveLength(1);
+      const records = await request(app.getHttpServer())
+        .get('/api/game-records?game_type=running-fast')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(records.body.items).toHaveLength(1);
+      expect(records.body.items[0].result).toBe(view.result);
+
+      const stats = await request(app.getHttpServer())
+        .get('/api/stats')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(stats.body).toHaveLength(1);
+      expect(stats.body[0]).toMatchObject({
+        game_type: 'running-fast',
+        total_games: 1,
+        [`${view.result}_count`]: 1,
+      });
+    });
   });
 });
