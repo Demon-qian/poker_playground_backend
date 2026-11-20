@@ -1,12 +1,12 @@
 /**
  * 21 点手牌计算（纯函数层）。
  * 约束：本目录禁止依赖 NestJS、TypeORM、数据库或网络 IO，只做纯计算，保证可独立单测。
+ * 牌面类型统一来自 common/cards（与跑得快共用同一份定义）。
  */
 
-export interface Card {
-  rank: 'A' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K';
-  suit: 'S' | 'H' | 'D' | 'C';
-}
+import type { Card } from '../../common/cards/types.js';
+
+export type { Card };
 
 /** 计算手牌点数：A 先按 11 计，超过 21 时逐张降为 1（软点规则） */
 export function calculateHandScore(cards: Card[]): number {

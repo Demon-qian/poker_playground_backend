@@ -7,10 +7,10 @@ import {
 import { randomUUID } from 'node:crypto';
 import { GameRecordService } from '../game-record/index.js';
 import type { GameResult } from '../game-record/index.js';
-import type { CardSnapshot } from './blackjack-round.entity.js';
+import { createShuffledDeck } from '../common/cards/deck.js';
+import { toSnapshot } from '../common/cards/snapshot.js';
 import type { BlackjackRoundDetail } from './blackjack-round.writer.js';
 import type { BlackjackAction } from './dto/blackjack.dto.js';
-import { createShuffledDeck } from './rules/deck.js';
 import { dealerShouldHit } from './rules/dealer.js';
 import { calculateHandScore, isBlackjack, isBust } from './rules/hand.js';
 import type { Card } from './rules/hand.js';
@@ -108,17 +108,10 @@ export class BlackjackService {
   private toRoundDetail(session: BlackjackSession): BlackjackRoundDetail {
     return {
       v: 1,
-      playerFinalHand: this.toSnapshot(session.playerHand),
-      dealerFinalHand: this.toSnapshot(session.dealerHand),
+      playerFinalHand: toSnapshot(session.playerHand),
+      dealerFinalHand: toSnapshot(session.dealerHand),
       playerFinalScore: calculateHandScore(session.playerHand),
       dealerFinalScore: calculateHandScore(session.dealerHand),
-    };
-  }
-
-  private toSnapshot(cards: Card[]): CardSnapshot {
-    return {
-      v: 1,
-      cards: cards.map((card) => ({ rank: card.rank, suit: card.suit })),
     };
   }
 

@@ -133,6 +133,7 @@ player 1 ──── N player_game_stats（PK = (player_id, game_type)）
 ## JSON 快照约定
 
 - 每个快照对象首字段 `"v": 1`（schema_version），手牌 / 对手表示法变更时递增，历史数据按版本解析
+- 快照类型与生成函数为 `common/cards/snapshot.ts` 的 `CardSnapshot` / `toSnapshot()`（各游戏共用一份，不各自复写）
 - JSON 列 NOT NULL 无默认值，插入必须显式给值，DTO 校验覆盖到快照结构
 
 ## TypeORM 实体与模块规划（已实现）

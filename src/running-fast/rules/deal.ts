@@ -1,5 +1,6 @@
+import { createShuffledDeck } from '../../common/cards/deck.js';
 import { RANK_VALUES } from './types.js';
-import type { Card, Rank, SeatId } from './types.js';
+import type { Card, SeatId } from './types.js';
 
 export interface DealResult {
   hands: Record<SeatId, Card[]>;
@@ -7,26 +8,9 @@ export interface DealResult {
   discarded: Card[];
 }
 
-const RANKS: Rank[] = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
-const SUITS = ['S', 'H', 'D', 'C'] as const;
 const HAND_SIZE = 16;
 
-/** 生成一副洗好的 52 张牌（不含大小王） */
-export function createShuffledDeck(): Card[] {
-  const deck: Card[] = [];
-  for (const suit of SUITS) {
-    for (const rank of RANKS) {
-      deck.push({ rank, suit });
-    }
-  }
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-/** 发牌：每人 16 张（按点数升序排列便于展示），弃 4 张 */
+/** 发牌：洗牌（公共实现）后每人 16 张（按点数升序排列便于展示），弃 4 张 */
 export function dealHands(): DealResult {
   const deck = createShuffledDeck();
   const hands: Record<SeatId, Card[]> = {

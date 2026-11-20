@@ -26,6 +26,7 @@ MySQL 8
 
 | 模块 | 职责 | 状态 |
 |---|---|---|
+| `common/cards/` | 扑克牌通用能力（纯函数）：`Card`/`Rank`/`Suit` 类型、`createShuffledDeck`、`cardKey`、`toSnapshot` + `CardSnapshot` | 已建（唯一事实源） |
 | `player/` | 玩家实体 | 已建 |
 | `auth/` | 注册 / 登录、JWT 签发与校验（自研 guard，无 passport） | 已建 |
 | `blackjack/` | 21 点规则、会话状态、回合管理 | 已实现（接口/应用/规则/持久分层，会话存内存） |
@@ -47,11 +48,13 @@ MySQL 8
 └── *-round.writer.ts      # 持久层：明细落盘
 ```
 
-- 依赖方向固定：`controller → service → rules / writer`；**rules/ 为纯函数**，可独立单测
+- 依赖方向固定：`controller → service → rules / writer`，`rules → common/cards`；**rules/ 与 common/ 均为纯函数**，可独立单测
 - service 只编排流程与权限校验（对局归属、状态检查），规则计算一律委托 rules/
-- blackjack rules/：`hand`（点数）、`dealer`（庄家策略）、`judge`（胜负）、`deck`（发牌）
-- running-fast rules/：`types`、`deal`（16 张发牌）、`combo`（牌型识别）、`compare`（压制）、`legal-moves`（合法动作枚举）、`strategy`（bot 贪心策略）
+- blackjack rules/：`hand`（点数）、`dealer`（庄家策略）、`judge`（胜负）；洗牌走 `common/cards`
+- running-fast rules/：`types`、`deal`（16 张发牌，洗牌走 `common/cards`）、`combo`（牌型识别）、`compare`（压制）、`legal-moves`（合法动作枚举）、`strategy`（bot 贪心策略）
 - 新增游戏按同一分层结构实现，规则先在 rules.md 定稿再写代码
+
+**公共能力边界（2026-11-20 抽取）**：`common/cards/` 只放“与游戏规则无关的牌具能力”（牌面类型、洗牌、牌键、快照），两个游戏共用一份实现，禁止各自复写；点数权重、牌型、比较规则仍属各游戏 rules/（如跑得快 2 最大、21 点 A 计 1/11 互不相同）。各游戏 service 的流程编排骨架（finish 等）保持各自实现，不做跨游戏抽象。
 
 ## 基础设施现状
 

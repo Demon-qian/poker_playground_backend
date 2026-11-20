@@ -1,9 +1,10 @@
-import type { Card } from './hand.js';
+import { RANKS, SUITS } from './types.js';
+import type { Card } from './types.js';
 
-export const SUITS = ['S', 'H', 'D', 'C'] as const;
-export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
-
-/** 生成一副洗好的 52 张标准牌 */
+/**
+ * 生成一副洗好的 52 张标准牌（不含大小王）。
+ * 洗牌用 Fisher-Yates；所有游戏共用此实现，禁止各游戏自行复写。
+ */
 export function createShuffledDeck(): Card[] {
   const deck: Card[] = [];
   for (const suit of SUITS) {

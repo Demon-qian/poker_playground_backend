@@ -1,3 +1,4 @@
+import { cardKey } from '../../common/cards/card-key.js';
 import { groupByRank, identifyCombo } from './combo.js';
 import { canBeat } from './compare.js';
 import { RANK_VALUES, STRAIGHT_MIN_LENGTH, STRAIGHT_MAX_VALUE } from './types.js';
@@ -64,8 +65,6 @@ export function legalMoves(hand: Card[], table: TablePlay | null, seat: SeatId):
   const combos = isFree ? all : all.filter((combo) => canBeat(table.combo, combo));
   return { isFree, combos, canPass: !isFree };
 }
-
-const cardKey = (card: Card): string => `${card.rank}-${card.suit}`;
 
 /**
  * 校验一组牌是否为当前合法动作（用于真人出牌校验）：

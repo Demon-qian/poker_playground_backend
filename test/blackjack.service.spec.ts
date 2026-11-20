@@ -7,7 +7,7 @@ import type { GameRecordService, RecordRoundInput } from '../src/game-record/gam
 
 /** 注入固定牌堆：按发牌顺序（玩家 2 张 → 庄家 2 张 → 补牌序列） */
 const deckState = vi.hoisted(() => ({ cards: [] as unknown[] }));
-vi.mock('../src/blackjack/rules/deck.js', () => ({
+vi.mock('../src/common/cards/deck.js', () => ({
   createShuffledDeck: () => [...deckState.cards],
 }));
 

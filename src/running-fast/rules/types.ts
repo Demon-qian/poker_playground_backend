@@ -2,14 +2,12 @@
  * 跑得快规则层类型定义（纯数据）。
  * 本目录禁止依赖 NestJS、TypeORM、数据库与网络 IO，只做纯计算，保证可独立单测。
  * 规则依据 docs/rules.md（2026-11-19 定稿）。
+ * 牌面类型统一来自 common/cards（与 21 点共用同一份定义）。
  */
 
-export type Rank = '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K' | 'A' | '2';
+import type { Card, Rank } from '../../common/cards/types.js';
 
-export interface Card {
-  rank: Rank;
-  suit: 'S' | 'H' | 'D' | 'C';
-}
+export type { Card, Rank, Suit } from '../../common/cards/types.js';
 
 /** 点数权重：3 最小，2 最大（15） */
 export const RANK_VALUES: Record<Rank, number> = {

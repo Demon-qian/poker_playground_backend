@@ -7,7 +7,10 @@ import {
 import { randomUUID } from 'node:crypto';
 import { GameRecordService } from '../game-record/index.js';
 import type { GameResult } from '../game-record/index.js';
-import type { CardSnapshot } from '../blackjack/blackjack-round.entity.js';
+import { cardKey } from '../common/cards/card-key.js';
+import { toSnapshot } from '../common/cards/snapshot.js';
+import { RANKS, SUITS } from '../common/cards/types.js';
+import type { Rank, Suit } from '../common/cards/types.js';
 import type { RunningFastRoundDetail } from './running-fast-round.writer.js';
 import type { RunningFastActionInput } from './dto/running-fast.dto.js';
 import { dealHands } from './rules/deal.js';
@@ -15,11 +18,9 @@ import { identifyCombo } from './rules/combo.js';
 import { isLegalPlay } from './rules/legal-moves.js';
 import { botChoosePlay } from './rules/strategy.js';
 import { RANK_VALUES } from './rules/types.js';
-import type { BotSeatId, Card, Combo, GameAction, Rank, SeatId, TablePlay } from './rules/types.js';
+import type { BotSeatId, Card, Combo, GameAction, SeatId, TablePlay } from './rules/types.js';
 
 const BOT_SEATS: BotSeatId[] = ['bot-1', 'bot-2'];
-const VALID_RANKS: Rank[] = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
-const VALID_SUITS: Card['suit'][] = ['S', 'H', 'D', 'C'];
 
 /**
  * 跑得快应用层：三人回合制会话编排（开局 / 真人出牌 / bot 连续行动 / 结算落库）。
@@ -112,12 +113,12 @@ export class RunningFastService {
         !item ||
         typeof item.rank !== 'string' ||
         typeof item.suit !== 'string' ||
-        !VALID_RANKS.includes(item.rank as Rank) ||
-        !VALID_SUITS.includes(item.suit as Card['suit'])
+        !RANKS.includes(item.rank as Rank) ||
+        !SUITS.includes(item.suit as Suit)
       ) {
         throw new BadRequestException(`牌不合法: ${JSON.stringify(item)}`);
       }
-      const key = `${item.rank}-${item.suit}`;
+      const key = cardKey({ rank: item.rank as Rank, suit: item.suit as Suit });
       if (keys.has(key)) {
         throw new BadRequestException('出牌含重复的牌');
       }
@@ -193,15 +194,8 @@ export class RunningFastService {
     }));
     return {
       v: 1,
-      finalHand: this.toSnapshot(session.hands.player),
+      finalHand: toSnapshot(session.hands.player),
       opponents: { v: 1, opponents },
-    };
-  }
-
-  private toSnapshot(cards: Card[]): CardSnapshot {
-    return {
-      v: 1,
-      cards: cards.map((card) => ({ rank: card.rank, suit: card.suit })),
     };
   }
 

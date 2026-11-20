@@ -1,10 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
-
-export interface CardSnapshot {
-  /** 手牌表示法版本号 */
-  v: number;
-  cards: Array<{ rank: string; suit: string }>;
-}
+import type { CardSnapshot } from '../common/cards/snapshot.js';
 
 /** 21 点对局明细（1:1 → game_record），game_record_id 直接作主键 */
 @Entity('blackjack_round')

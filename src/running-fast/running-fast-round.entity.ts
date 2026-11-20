@@ -1,5 +1,5 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
-import type { CardSnapshot } from '../blackjack/blackjack-round.entity.js';
+import type { CardSnapshot } from '../common/cards/snapshot.js';
 
 export interface OpponentsSnapshot {
   /** 对手快照表示法版本号 */

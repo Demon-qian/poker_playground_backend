@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { RunningFastRoundEntity } from './running-fast-round.entity.js';
-import type { CardSnapshot } from '../blackjack/blackjack-round.entity.js';
+import type { CardSnapshot } from '../common/cards/snapshot.js';
 import { RoundDetail } from '../game-record/round-detail-writer.js';
 
 export interface RunningFastRoundDetail extends RoundDetail {
