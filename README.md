@@ -45,6 +45,7 @@ npm run lint        # oxlint 静态检查
 npm run test        # 单元测试（Vitest）
 npm run test:e2e    # E2E 测试（连独立测试库 poker_playground_test，
                     # 需本机 MySQL 可用；自动建库 + 跑迁移，测试后销毁，不影响开发库）
+npm run stats:audit # 统计对账（game_record 聚合核对 player_game_stats，不一致退出码 1）
 ```
 
 ## AI 协作约定

@@ -22,7 +22,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "migration:run": "npm run build && node dist/database/migrate.js run",
     "migration:revert": "npm run build && node dist/database/migrate.js revert",
-    "migration:status": "npm run build && node dist/database/migrate.js status"
+    "migration:status": "npm run build && node dist/database/migrate.js status",
+    "stats:audit": "npm run build && node dist/database/audit-stats.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

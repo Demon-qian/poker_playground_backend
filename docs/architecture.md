@@ -61,6 +61,7 @@ MySQL 8
 - 列名 snake_case 由实体 `@Column({ name })` 显式声明（typeorm 1.x 已移除 `SnakeNamingStrategy`）
 - API 统一前缀 `/api`，已开启 CORS；`GET /api/health` 已实现
 - 测试：单元测试 Vitest（`npm run test`）；E2E 走 supertest + 独立测试库 `poker_playground_test`（`npm run test:e2e`，自动建库跑迁移、用例间清表、结束销毁，覆盖注册/登录/鉴权/两游戏全链路/并发幂等/唯一索引兜底）
+- 运维脚本：统计对账 `npm run stats:audit`（`src/database/audit-stats.ts`，game_record 聚合核对 player_game_stats）
 - Lint 使用 oxlint（`npm run lint`）
 - 独立 Git 仓库已初始化（`main` 分支，仓库级身份配置）
 

@@ -128,7 +128,7 @@ player 1 ──── N player_game_stats（PK = (player_id, game_type)）
 - `CHECK (win_count + lose_count + draw_count = total_games)`（MySQL 8.0.16+ 强制）
 - 胜率不落库，应用层 `win_count / total_games` 计算
 
-**维护策略**：仅 `GameRecordService.recordRound()` 在同一事务内完成「插入 `game_record` + 明细 + 统计自增」。统计自增采用两段式 `INSERT IGNORE` 建行 + `UPDATE` 增量（不使用 `ON DUPLICATE KEY UPDATE`：MySQL 8 行别名语法下旧行列引用有歧义）。记录不可变 ⇒ 不存在删除 / 更正回滚统计的问题；对账脚本（从 `game_record` 聚合核对 stats）列为后续可选项。
+**维护策略**：仅 `GameRecordService.recordRound()` 在同一事务内完成「插入 `game_record` + 明细 + 统计自增」。统计自增采用两段式 `INSERT IGNORE` 建行 + `UPDATE` 增量（不使用 `ON DUPLICATE KEY UPDATE`：MySQL 8 行别名语法下旧行列引用有歧义）。记录不可变 ⇒ 不存在删除 / 更正回滚统计的问题；对账脚本已实现：`npm run stats:audit`（双向核对聚合差异，不一致退出码 1）。
 
 ## JSON 快照约定
 
