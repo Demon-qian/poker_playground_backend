@@ -8,5 +8,8 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // Windows 挂载盘（/mnt/f）I/O 慢，Nest TestingModule 编译可能超过默认 10s
+    hookTimeout: 60_000,
+    testTimeout: 60_000,
   },
 });
