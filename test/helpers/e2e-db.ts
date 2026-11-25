@@ -1,29 +1,11 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import mysql from 'mysql2/promise';
 import { createDataSource } from '../../src/database/data-source.js';
+import { loadEnvFile } from '../../src/database/env.js';
 
 /** e2e 专用独立测试库（与开发库 poker_playground 隔离，测试后销毁） */
 export const E2E_DB_NAME = 'poker_playground_test';
 
 const TABLES = ['blackjack_round', 'running_fast_round', 'game_record', 'player_game_stats', 'player'];
-
-/** 极简 .env 加载器（不覆盖已有环境变量，与 data-source.ts 行为一致） */
-function loadEnvFile(): void {
-  const envPath = fileURLToPath(new URL('../../.env', import.meta.url));
-  let content: string;
-  try {
-    content = readFileSync(envPath, 'utf8');
-  } catch {
-    return;
-  }
-  for (const line of content.split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (match && !(match[1] in process.env)) {
-      process.env[match[1]] = match[2].replace(/^["']|["']$/g, '');
-    }
-  }
-}
 
 async function createAdminConnection(): Promise<mysql.Connection> {
   loadEnvFile();

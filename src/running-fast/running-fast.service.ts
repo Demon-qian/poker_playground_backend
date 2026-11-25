@@ -17,7 +17,7 @@ import { dealHands } from './rules/deal.js';
 import { identifyCombo } from './rules/combo.js';
 import { isLegalPlay } from './rules/legal-moves.js';
 import { botChoosePlay } from './rules/strategy.js';
-import { RANK_VALUES } from './rules/types.js';
+import { RANK_VALUES, nextSeat } from './rules/types.js';
 import type { BotSeatId, Card, Combo, GameAction, SeatId, TablePlay } from './rules/types.js';
 
 const BOT_SEATS: BotSeatId[] = ['bot-1', 'bot-2'];
@@ -230,10 +230,6 @@ export class RunningFastService {
         : null,
     };
   }
-}
-
-function nextSeat(seat: SeatId): SeatId {
-  return seat === 'player' ? 'bot-1' : seat === 'bot-1' ? 'bot-2' : 'player';
 }
 
 export interface RunningFastSession {

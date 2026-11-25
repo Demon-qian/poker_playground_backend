@@ -9,6 +9,7 @@ import {
   queryTestDb,
   truncateTables,
 } from './helpers/e2e-db.js';
+import { RANK_VALUES } from '../src/running-fast/rules/types.js';
 
 // 必须在导入 AppModule 之前覆盖目标库：dotenv/@nestjs/config 不覆盖已有 process.env
 process.env.DB_DATABASE = E2E_DB_NAME;
@@ -19,12 +20,6 @@ interface AuthResult {
   access_token: string;
   player: { id: number; username: string; nickname: string };
 }
-
-/** 跑得快点数权重（与 rules/types.ts RANK_VALUES 一致，仅供测试判压） */
-const RANK_VALUES: Record<string, number> = {
-  '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10,
-  J: 11, Q: 12, K: 13, A: 14, '2': 15,
-};
 
 let app: INestApplication;
 let userSeq = 0;

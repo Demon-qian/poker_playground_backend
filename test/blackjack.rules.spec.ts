@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { calculateHandScore, isBlackjack, isBust } from '../src/blackjack/rules/hand.js';
-import type { Card } from '../src/blackjack/rules/hand.js';
 import { dealerShouldHit } from '../src/blackjack/rules/dealer.js';
 import { judgeRound } from '../src/blackjack/rules/judge.js';
-
-function c(rank: Card['rank'], suit: Card['suit'] = 'S'): Card {
-  return { rank, suit };
-}
+import { c } from './helpers/cards.js';
 
 describe('calculateHandScore', () => {
   it('A 默认按 11 计（软点）', () => {

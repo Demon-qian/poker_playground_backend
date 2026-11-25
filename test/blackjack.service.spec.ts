@@ -4,16 +4,13 @@ import { BlackjackService } from '../src/blackjack/blackjack.service.js';
 import type { BlackjackAction } from '../src/blackjack/dto/blackjack.dto.js';
 import type { Card } from '../src/blackjack/rules/hand.js';
 import type { GameRecordService, RecordRoundInput } from '../src/game-record/game-record.service.js';
+import { c } from './helpers/cards.js';
 
 /** 注入固定牌堆：按发牌顺序（玩家 2 张 → 庄家 2 张 → 补牌序列） */
 const deckState = vi.hoisted(() => ({ cards: [] as unknown[] }));
 vi.mock('../src/common/cards/deck.js', () => ({
   createShuffledDeck: () => [...deckState.cards],
 }));
-
-function c(rank: Card['rank'], suit: Card['suit'] = 'S'): Card {
-  return { rank, suit };
-}
 
 function setDeck(...dealOrder: Card[]): void {
   // startGame 依次从牌堆顶 pop，故倒序存储

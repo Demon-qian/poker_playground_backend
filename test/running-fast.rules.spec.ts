@@ -5,10 +5,7 @@ import { canBeat } from '../src/running-fast/rules/compare.js';
 import { enumerateCombos, isLegalPlay, legalMoves } from '../src/running-fast/rules/legal-moves.js';
 import { botChoosePlay } from '../src/running-fast/rules/strategy.js';
 import type { Card, Combo, TablePlay } from '../src/running-fast/rules/types.js';
-
-function c(rank: Card['rank'], suit: Card['suit'] = 'S'): Card {
-  return { rank, suit };
-}
+import { c } from './helpers/cards.js';
 
 function comboOf(cards: Card[]): Combo {
   const combo = identifyCombo(cards);

@@ -4,16 +4,13 @@ import { RunningFastService } from '../src/running-fast/running-fast.service.js'
 import type { Card } from '../src/running-fast/rules/types.js';
 import type { RunningFastRoundDetail } from '../src/running-fast/running-fast-round.writer.js';
 import type { GameRecordService, RecordRoundInput } from '../src/game-record/game-record.service.js';
+import { c } from './helpers/cards.js';
 
 /** 注入固定手牌，跳过随机发牌 */
 const dealState = vi.hoisted(() => ({ hands: null as unknown }));
 vi.mock('../src/running-fast/rules/deal.js', () => ({
   dealHands: () => dealState.hands,
 }));
-
-function c(rank: Card['rank'], suit: Card['suit'] = 'S'): Card {
-  return { rank, suit };
-}
 
 function setHands(player: Card[], bot1: Card[], bot2: Card[]): void {
   dealState.hands = { hands: { player, 'bot-1': bot1, 'bot-2': bot2 }, discarded: [] };

@@ -63,7 +63,8 @@ MySQL 8
 - TypeORM + mysql2，`autoLoadEntities` 开启，`synchronize` 固定 `false`（检测到 `DB_SYNCHRONIZE=true` 启动失败），**建表一律走迁移**：基线迁移已入库，`npm run migration:run / revert / status`（自研 runner，ESM 原生）
 - 列名 snake_case 由实体 `@Column({ name })` 显式声明（typeorm 1.x 已移除 `SnakeNamingStrategy`）
 - API 统一前缀 `/api`，已开启 CORS；`GET /api/health` 已实现
-- 测试：单元测试 Vitest（`npm run test`）；E2E 走 supertest + 独立测试库 `poker_playground_test`（`npm run test:e2e`，自动建库跑迁移、用例间清表、结束销毁，覆盖注册/登录/鉴权/两游戏全链路/并发幂等/唯一索引兜底）
+- 测试：单元测试 Vitest（`npm run test`）；E2E 走 supertest + 独立测试库 `poker_playground_test`（`npm run test:e2e`，自动建库跑迁移、用例间清表、结束销毁，覆盖注册/登录/鉴权/两游戏全链路/并发幂等/唯一索引兜底）；测试共享辅助在 `test/helpers/`（`e2e-db.ts` 测试库管理、`cards.ts` 造牌辅助 `c(rank, suit)`）
+- 共享工具：`.env` 加载统一在 `src/database/env.ts` 的 `loadEnvFile()`（不覆盖已存在的环境变量），`data-source.ts` 与 e2e 测试辅助共用，禁止各自复写
 - 运维脚本：统计对账 `npm run stats:audit`（`src/database/audit-stats.ts`，game_record 聚合核对 player_game_stats）
 - Lint 使用 oxlint（`npm run lint`）
 - 独立 Git 仓库已初始化（`main` 分支，仓库级身份配置）
