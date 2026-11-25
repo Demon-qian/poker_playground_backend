@@ -10,6 +10,7 @@ import {
   truncateTables,
 } from './helpers/e2e-db.js';
 import { RANK_VALUES } from '../src/running-fast/rules/types.js';
+import { isRank } from '../src/common/cards/types.js';
 
 // 必须在导入 AppModule 之前覆盖目标库：dotenv/@nestjs/config 不覆盖已有 process.env
 process.env.DB_DATABASE = E2E_DB_NAME;
@@ -210,8 +211,10 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       statuses.sort((a, b) => a - b);
       expect(statuses).toEqual([201, 404]);
 
+      // 按 sessionId 过滤（开局的天牌重开也会落库，全表计数会误伤）
       const rows = await queryTestDb<{ session_id: string; result: string }>(
-        'SELECT session_id, result FROM game_record',
+        'SELECT session_id, result FROM game_record WHERE session_id = ?',
+        [sessionId],
       );
       expect(rows).toHaveLength(1);
       expect(rows[0].session_id).toBe(sessionId);
@@ -356,8 +359,15 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
             cards: [view.playerHand[0]],
           });
         } else {
-          const tableMax = Math.max(...(view.table?.cards ?? []).map((c) => RANK_VALUES[c.rank] ?? 0));
-          const card = view.playerHand.find((c) => (RANK_VALUES[c.rank] ?? 0) > tableMax);
+          const tableCards = view.table?.cards ?? [];
+          // 未知点数直接失败，不静默降级为 0（防止规则漂移被掩盖）
+          for (const tableCard of tableCards) {
+            expect(isRank(tableCard.rank)).toBe(true);
+          }
+          const tableMax = Math.max(...tableCards.map((c) => RANK_VALUES[c.rank]));
+          const card = view.playerHand.find(
+            (c) => isRank(c.rank) && RANK_VALUES[c.rank] > tableMax,
+          );
           res = card
             ? await rfAct(auth.access_token, view.sessionId, { type: 'play', cards: [card] })
             : await rfAct(auth.access_token, view.sessionId, { type: 'pass' });

@@ -15,3 +15,23 @@ export interface Card {
   rank: Rank;
   suit: Suit;
 }
+
+/** 类型守卫：未知值是否为合法花色（运行时校验与测试断言共用） */
+export function isSuit(value: unknown): value is Suit {
+  return typeof value === 'string' && (SUITS as readonly string[]).includes(value);
+}
+
+/** 类型守卫：未知值是否为合法点数（运行时校验与测试断言共用） */
+export function isRank(value: unknown): value is Rank {
+  return typeof value === 'string' && (RANKS as readonly string[]).includes(value);
+}
+
+/** 类型守卫：未知值是否为一张合法的牌 */
+export function isCard(value: unknown): value is Card {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    isRank((value as { rank?: unknown }).rank) &&
+    isSuit((value as { suit?: unknown }).suit)
+  );
+}

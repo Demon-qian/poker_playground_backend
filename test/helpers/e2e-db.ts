@@ -1,6 +1,5 @@
 import mysql from 'mysql2/promise';
 import { createDataSource } from '../../src/database/data-source.js';
-import { loadEnvFile } from '../../src/database/env.js';
 
 /** e2e 专用独立测试库（与开发库 poker_playground 隔离，测试后销毁） */
 export const E2E_DB_NAME = 'poker_playground_test';
@@ -8,8 +7,8 @@ export const E2E_DB_NAME = 'poker_playground_test';
 /** 迁移记录表，清表时跳过 */
 const MIGRATIONS_TABLE = 'migrations';
 
+// .env 已随 data-source.js 的模块导入由 loadEnvFile() 加载，此处无需重复调用
 async function createAdminConnection(): Promise<mysql.Connection> {
-  loadEnvFile();
   return mysql.createConnection({
     host: process.env.DB_HOST ?? 'localhost',
     port: Number(process.env.DB_PORT ?? 3306),
@@ -72,7 +71,6 @@ export async function dropTestDatabase(): Promise<void> {
 
 /** 直连测试库执行 SQL（用于 DB 级断言，如唯一索引兜底验证） */
 export async function queryTestDb<T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> {
-  loadEnvFile();
   const connection = await mysql.createConnection({
     host: process.env.DB_HOST ?? 'localhost',
     port: Number(process.env.DB_PORT ?? 3306),

@@ -26,7 +26,7 @@ MySQL 8
 
 | 模块 | 职责 | 状态 |
 |---|---|---|
-| `common/cards/` | 扑克牌通用能力（纯函数）：`Card`/`Rank`/`Suit` 类型、`createShuffledDeck`、`cardKey`、`toSnapshot` + `CardSnapshot` | 已建（唯一事实源） |
+| `common/cards/` | 扑克牌通用能力（纯函数）：`Card`/`Rank`/`Suit` 类型、类型守卫 `isRank`/`isSuit`/`isCard`、`createShuffledDeck`、`cardKey`（牌键唯一实现，手写 `rank-suit` 拼接禁止）、`toSnapshot` + `CardSnapshot`（牌面收口到 `Pick<Card,'rank'\|'suit'>`，版本常量 `CARD_SNAPSHOT_VERSION`） | 已建（唯一事实源） |
 | `player/` | 玩家实体 | 已建 |
 | `auth/` | 注册 / 登录、JWT 签发与校验（自研 guard，无 passport） | 已建 |
 | `blackjack/` | 21 点规则、会话状态、回合管理 | 已实现（接口/应用/规则/持久分层，会话存内存） |
@@ -64,7 +64,7 @@ MySQL 8
 - 列名 snake_case 由实体 `@Column({ name })` 显式声明（typeorm 1.x 已移除 `SnakeNamingStrategy`）
 - API 统一前缀 `/api`，已开启 CORS；`GET /api/health` 已实现
 - 测试：单元测试 Vitest（`npm run test`）；E2E 走 supertest + 独立测试库 `poker_playground_test`（`npm run test:e2e`，自动建库跑迁移、用例间清表、结束销毁，覆盖注册/登录/鉴权/两游戏全链路/并发幂等/唯一索引兜底）；测试共享辅助在 `test/helpers/`（`e2e-db.ts` 测试库管理、`cards.ts` 造牌辅助 `c(rank, suit)`）
-- 共享工具：`.env` 加载统一在 `src/database/env.ts` 的 `loadEnvFile()`（不覆盖已存在的环境变量），`data-source.ts` 与 e2e 测试辅助共用，禁止各自复写
+- 共享工具：`.env` 加载统一在 `src/database/env.ts` 的 `loadEnvFile()`（基于 dotenv，`override: false` 不覆盖已存在的环境变量；dotenv 已提升为显式依赖），`data-source.ts` 与 e2e 测试辅助共用，禁止各自复写；跑得快座位轮转 `nextSeat` 对非法座位显式抛错
 - 运维脚本：统计对账 `npm run stats:audit`（`src/database/audit-stats.ts`，game_record 聚合核对 player_game_stats，不一致退出码 1；启动打印目标库、支持 `--database=` 覆盖；建议低峰期执行，避免与并发结算同时运行读到中间态误报）
 - Lint 使用 oxlint（`npm run lint`）
 - 独立 Git 仓库已初始化（`main` 分支，仓库级身份配置）

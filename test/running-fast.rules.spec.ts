@@ -4,7 +4,9 @@ import { identifyCombo } from '../src/running-fast/rules/combo.js';
 import { canBeat } from '../src/running-fast/rules/compare.js';
 import { enumerateCombos, isLegalPlay, legalMoves } from '../src/running-fast/rules/legal-moves.js';
 import { botChoosePlay } from '../src/running-fast/rules/strategy.js';
-import type { Card, Combo, TablePlay } from '../src/running-fast/rules/types.js';
+import { nextSeat } from '../src/running-fast/rules/types.js';
+import type { Combo, TablePlay } from '../src/running-fast/rules/types.js';
+import type { Card } from '../src/common/cards/types.js';
 import { c } from './helpers/cards.js';
 
 function comboOf(cards: Card[]): Combo {
@@ -14,6 +16,18 @@ function comboOf(cards: Card[]): Combo {
   }
   return combo;
 }
+
+describe('nextSeat（座位轮转）', () => {
+  it('按 player → bot-1 → bot-2 → player 轮转', () => {
+    expect(nextSeat('player')).toBe('bot-1');
+    expect(nextSeat('bot-1')).toBe('bot-2');
+    expect(nextSeat('bot-2')).toBe('player');
+  });
+
+  it('非法座位显式抛错（不再静默回绕到 player）', () => {
+    expect(() => nextSeat('unknown' as never)).toThrow('非法座位');
+  });
+});
 
 describe('dealHands', () => {
   it('每人 16 张、弃 4 张、共 52 张且无重复', () => {

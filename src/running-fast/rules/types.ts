@@ -59,10 +59,13 @@ export const KIND_ORDER: Record<ComboKind, number> = {
 export type BotSeatId = 'bot-1' | 'bot-2';
 export type SeatId = 'player' | BotSeatId;
 
-export const SEAT_ORDER: SeatId[] = ['player', 'bot-1', 'bot-2'];
+export const SEAT_ORDER = ['player', 'bot-1', 'bot-2'] as const;
 
 export function nextSeat(seat: SeatId): SeatId {
-  const index = SEAT_ORDER.indexOf(seat);
+  const index = (SEAT_ORDER as readonly SeatId[]).indexOf(seat);
+  if (index === -1) {
+    throw new Error(`非法座位: ${String(seat)}`);
+  }
   return SEAT_ORDER[(index + 1) % SEAT_ORDER.length];
 }
 

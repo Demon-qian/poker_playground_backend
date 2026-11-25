@@ -9,8 +9,8 @@ import { GameRecordService } from '../game-record/index.js';
 import type { GameResult } from '../game-record/index.js';
 import { cardKey } from '../common/cards/card-key.js';
 import { toSnapshot } from '../common/cards/snapshot.js';
-import { RANKS, SUITS } from '../common/cards/types.js';
-import type { Rank, Suit } from '../common/cards/types.js';
+import { isRank, isSuit } from '../common/cards/types.js';
+import type { Card } from '../common/cards/types.js';
 import type { RunningFastRoundDetail } from './running-fast-round.writer.js';
 import type { RunningFastActionInput } from './dto/running-fast.dto.js';
 import { dealHands } from './rules/deal.js';
@@ -18,7 +18,7 @@ import { identifyCombo } from './rules/combo.js';
 import { isLegalPlay } from './rules/legal-moves.js';
 import { botChoosePlay } from './rules/strategy.js';
 import { RANK_VALUES, nextSeat } from './rules/types.js';
-import type { BotSeatId, Card, Combo, GameAction, SeatId, TablePlay } from './rules/types.js';
+import type { BotSeatId, Combo, GameAction, SeatId, TablePlay } from './rules/types.js';
 
 const BOT_SEATS: BotSeatId[] = ['bot-1', 'bot-2'];
 
@@ -109,21 +109,16 @@ export class RunningFastService {
     const keys = new Set<string>();
     const cards: Card[] = [];
     for (const item of input) {
-      if (
-        !item ||
-        typeof item.rank !== 'string' ||
-        typeof item.suit !== 'string' ||
-        !RANKS.includes(item.rank as Rank) ||
-        !SUITS.includes(item.suit as Suit)
-      ) {
+      if (!item || !isRank(item.rank) || !isSuit(item.suit)) {
         throw new BadRequestException(`牌不合法: ${JSON.stringify(item)}`);
       }
-      const key = cardKey({ rank: item.rank as Rank, suit: item.suit as Suit });
+      const card: Card = { rank: item.rank, suit: item.suit };
+      const key = cardKey(card);
       if (keys.has(key)) {
         throw new BadRequestException('出牌含重复的牌');
       }
       keys.add(key);
-      cards.push({ rank: item.rank as Rank, suit: item.suit as Card['suit'] });
+      cards.push(card);
     }
     return cards;
   }
@@ -134,8 +129,8 @@ export class RunningFastService {
       session.turn = nextSeat(session.turn);
       return;
     }
-    const played = new Set(action.cards.map((card) => `${card.rank}-${card.suit}`));
-    session.hands[seat] = session.hands[seat].filter((card) => !played.has(`${card.rank}-${card.suit}`));
+    const played = new Set(action.cards.map(cardKey));
+    session.hands[seat] = session.hands[seat].filter((card) => !played.has(cardKey(card)));
     session.table = { seat, combo: identifyCombo(action.cards)! };
     session.turn = nextSeat(session.turn);
   }

@@ -2,7 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlackjackService } from '../src/blackjack/blackjack.service.js';
 import type { BlackjackAction } from '../src/blackjack/dto/blackjack.dto.js';
-import type { Card } from '../src/blackjack/rules/hand.js';
+import type { Card } from '../src/common/cards/types.js';
 import type { GameRecordService, RecordRoundInput } from '../src/game-record/game-record.service.js';
 import { c } from './helpers/cards.js';
 
