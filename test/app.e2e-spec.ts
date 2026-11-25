@@ -238,6 +238,74 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
     });
   });
 
+  describe('历史记录游标分页', () => {
+    it('limit 分页 → before_id 翻页 → 翻到底 next_cursor 为空，越界游标返回空页', async () => {
+      const auth = await registerUser();
+      // 完成 5 局 21 点（天牌开局即终局也会结算落库，每次循环恰好落 1 条）
+      for (let i = 0; i < 5; i++) {
+        const res = await request(app.getHttpServer())
+          .post('/api/blackjack/sessions')
+          .set('Authorization', `Bearer ${auth.access_token}`);
+        expect(res.status).toBe(201);
+        if (res.body.status === 'player_turn') {
+          const stand = await request(app.getHttpServer())
+            .post(`/api/blackjack/sessions/${res.body.sessionId}/actions`)
+            .set('Authorization', `Bearer ${auth.access_token}`)
+            .send({ action: 'stand' });
+          expect(stand.status).toBe(201);
+          expect(stand.body.status).toBe('finished');
+        }
+      }
+
+      // 第一页：limit=2，按 id 降序，有下一页游标
+      const page1 = await request(app.getHttpServer())
+        .get('/api/game-records?limit=2')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(page1.status).toBe(200);
+      expect(page1.body.items).toHaveLength(2);
+      const page1Ids = page1.body.items.map((item: { id: number }) => item.id);
+      expect(page1Ids[0]).toBeGreaterThan(page1Ids[1]);
+      expect(page1.body.next_cursor).not.toBeNull();
+      expect(page1.body.next_cursor).toBe(page1Ids[1]);
+
+      // 第二页：游标语义为"取 id < next_cursor 的记录"
+      const cursor1 = page1.body.next_cursor as number;
+      const page2 = await request(app.getHttpServer())
+        .get(`/api/game-records?limit=2&before_id=${cursor1}`)
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(page2.status).toBe(200);
+      expect(page2.body.items).toHaveLength(2);
+      expect(page2.body.items[0].id).toBeLessThan(cursor1);
+      expect(page2.body.next_cursor).not.toBeNull();
+
+      // 第三页（最后一页）：剩 1 条，翻到底游标为空
+      const cursor2 = page2.body.next_cursor as number;
+      const page3 = await request(app.getHttpServer())
+        .get(`/api/game-records?limit=2&before_id=${cursor2}`)
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(page3.status).toBe(200);
+      expect(page3.body.items).toHaveLength(1);
+      expect(page3.body.next_cursor).toBeNull();
+
+      // 三页拼接 = 5 条且无重复、降序完整
+      const allIds = [
+        ...page1.body.items,
+        ...page2.body.items,
+        ...page3.body.items,
+      ].map((item: { id: number }) => item.id);
+      expect(new Set(allIds).size).toBe(5);
+      expect([...allIds].sort((a, b) => b - a)).toEqual(allIds);
+
+      // 越界游标（最后一页末条 id）返回空页
+      const empty = await request(app.getHttpServer())
+        .get(`/api/game-records?limit=2&before_id=${allIds[allIds.length - 1]}`)
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(empty.status).toBe(200);
+      expect(empty.body.items).toHaveLength(0);
+      expect(empty.body.next_cursor).toBeNull();
+    });
+  });
+
   describe('跑得快全链路', () => {
     interface RfView {
       sessionId: string;
