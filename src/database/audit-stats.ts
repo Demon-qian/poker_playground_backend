@@ -1,13 +1,16 @@
 import 'reflect-metadata';
+import { pathToFileURL } from 'node:url';
 import { createDataSource } from './data-source.js';
 
 /**
  * 统计对账脚本：从 game_record 聚合核对 player_game_stats 是否一致。
- *   node dist/database/audit-stats.js   （npm run stats:audit）
+ *   node dist/database/audit-stats.js            （npm run stats:audit）
+ *   node dist/database/audit-stats.js --database=xxx   覆盖目标库
  * 不一致行以退出码 1 报告；无对账对象时提示。
+ * 建议低峰期执行：RR 快照读虽不阻塞写入，但与并发结算同时运行可能读到中间态而误报。
  */
 
-interface MismatchRow {
+export interface MismatchRow {
   player_id: number;
   game_type: string;
   record_total: string | number | null;
@@ -20,12 +23,24 @@ interface MismatchRow {
   stats_draw: string | number | null;
 }
 
-const n = (value: string | number | null): number => Number(value ?? 0);
+/** SQL 聚合结果里的 NULL / DECIMAL 字符串统一转数值 */
+export const n = (value: string | number | null): number => Number(value ?? 0);
+
+/** 纯函数：筛选记录侧与统计侧不一致的行（供单测覆盖口径） */
+export function findMismatches(rows: MismatchRow[]): MismatchRow[] {
+  return rows.filter(
+    (row) =>
+      n(row.record_total) !== n(row.stats_total) ||
+      n(row.record_win) !== n(row.stats_win) ||
+      n(row.record_lose) !== n(row.stats_lose) ||
+      n(row.record_draw) !== n(row.stats_draw),
+  );
+}
 
 async function main(): Promise<void> {
   const dataSource = createDataSource();
-  await dataSource.initialize();
   try {
+    await dataSource.initialize();
     // 双向核对：记录侧有而统计侧缺（LEFT JOIN 无匹配列全 NULL）与统计侧有而记录侧缺（UNION 追加）
     const rows = await dataSource.query<MismatchRow[]>(`
       SELECT COALESCE(g.player_id, s.player_id) AS player_id,
@@ -48,17 +63,11 @@ async function main(): Promise<void> {
              s.total_games, s.win_count, s.lose_count, s.draw_count
       FROM player_game_stats s
       LEFT JOIN (SELECT DISTINCT player_id, game_type FROM game_record) g2
-             ON g2.player_id = s.player_id AND g2.game_type = s.game_type
+             ON g2.player_id = s.player_id AND s.game_type = s.game_type
       WHERE g2.player_id IS NULL
     `);
 
-    const mismatches = rows.filter(
-      (row) =>
-        n(row.record_total) !== n(row.stats_total) ||
-        n(row.record_win) !== n(row.stats_win) ||
-        n(row.record_lose) !== n(row.stats_lose) ||
-        n(row.record_draw) !== n(row.stats_draw),
-    );
+    const mismatches = findMismatches(rows);
 
     if (rows.length === 0) {
       console.log('对账通过：暂无对局记录与统计数据');
@@ -82,4 +91,16 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+// 仅作为主模块运行时执行（单测导入本模块只覆盖纯函数，不连库）
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  // 支持 --database=xxx 覆盖目标库（默认取 .env 的 DB_DATABASE，再兜底 poker_playground）
+  const dbArg = process.argv.find((arg) => arg.startsWith('--database='));
+  if (dbArg) {
+    process.env.DB_DATABASE = dbArg.slice('--database='.length);
+  }
+  console.log(`对账目标库：${process.env.DB_DATABASE ?? 'poker_playground'}`);
+  await main().catch((error: unknown) => {
+    console.error(`对账脚本执行失败：${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
+}

@@ -175,9 +175,9 @@ src/
 匿名化方案，**无需变更表结构**（不改 DDL，符合「记录不可变」决策）：
 
 - 注销 = 对 `player` 行做一次匿名化 UPDATE：
-  - `username` → `deleted_<playerId>_<原username>`：唯一约束不冲突，同时释放原用户名供他人注册
+- `username` → `deleted_<playerId>`：纯前缀 + 数字 id，恒在 `varchar(50)` 内（原方案 `deleted_<playerId>_<原username>` 最长可达 69 字符会超出列宽）；唯一约束不冲突，同时释放原用户名供他人注册
   - `nickname` → `已注销用户`
-  - `password_hash` → 随机 72+ 字符的 bcrypt 哈希（原密码永久失效）
+  - `password_hash` → 用随机生成的强密码重新 bcrypt，原密码永久失效（bcrypt 哈希固定 60 字符；72 是输入截断字节数，与哈希长度无关）
 - `game_record` / 明细表 / `player_game_stats` **全部保留**：记录不可变，统计对账仍可核；历史展示用昵称，注销后随 `nickname` 变为「已注销用户」
 - 已签发 JWT 在有效期内仍可用（无状态限制，见认证取舍声明）；需要注销后即时踢人时，与刷新 token / 黑名单方案一并实现
 - 实现时机：有真实需求时新增 `DELETE /api/auth/account`（挂 `JwtAuthGuard`），同步更新 `docs/api.md`

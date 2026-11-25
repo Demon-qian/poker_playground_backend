@@ -64,7 +64,8 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       const auth = await registerUser();
       expect(auth.access_token).toBeTruthy();
       expect(auth.player.username).toMatch(/^e2e_user_/);
-      expect(auth.player).not.toHaveProperty('password');
+      // 返回键集合白名单断言（杜绝 password_hash 等敏感字段泄漏）
+      expect(Object.keys(auth.player).sort()).toEqual(['id', 'nickname', 'username']);
 
       // 重复注册（用户名唯一）
       const dup = await request(app.getHttpServer())

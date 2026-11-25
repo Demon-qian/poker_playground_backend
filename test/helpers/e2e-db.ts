@@ -5,7 +5,8 @@ import { loadEnvFile } from '../../src/database/env.js';
 /** e2e 专用独立测试库（与开发库 poker_playground 隔离，测试后销毁） */
 export const E2E_DB_NAME = 'poker_playground_test';
 
-const TABLES = ['blackjack_round', 'running_fast_round', 'game_record', 'player_game_stats', 'player'];
+/** 迁移记录表，清表时跳过 */
+const MIGRATIONS_TABLE = 'migrations';
 
 async function createAdminConnection(): Promise<mysql.Connection> {
   loadEnvFile();
@@ -41,12 +42,16 @@ export async function prepareTestDatabase(): Promise<void> {
   }
 }
 
-/** 清空业务表（保留 migrations），保证用例之间互不串扰 */
+/** 清空业务表（保留 migrations），保证用例之间互不串扰；表清单动态获取，新增实体表无需维护 */
 export async function truncateTables(): Promise<void> {
   const admin = await createAdminConnection();
   try {
+    const [rows] = await admin.query(`SHOW TABLES FROM ${E2E_DB_NAME}`);
+    const tables = (rows as Array<Record<string, string>>)
+      .map((row) => Object.values(row)[0])
+      .filter((name) => name !== MIGRATIONS_TABLE);
     await admin.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const table of TABLES) {
+    for (const table of tables) {
       await admin.query(`TRUNCATE TABLE ${E2E_DB_NAME}.${table}`);
     }
     await admin.query('SET FOREIGN_KEY_CHECKS = 1');
