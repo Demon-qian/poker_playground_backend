@@ -68,4 +68,4 @@
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
 | GET | `/api/game-records` | 历史记录，游标分页，可选 `?game_type=` `?before_id=` `?limit=` 过滤 → `{ items, next_cursor }` | 已实现 |
-| GET | `/api/stats` | 当前玩家各游戏统计 → `[{ game_type, total_games, win_count, lose_count, draw_count, win_rate }]`，可选 `?game_type=` 取单游戏 | 已实现 |
+| GET | `/api/stats` | 当前玩家各游戏统计 → 不带 `?game_type=` 返回**数组** `[{ game_type, total_games, win_count, lose_count, draw_count, win_rate }]`；带 `?game_type=` 返回**单对象**（该游戏无统计时 404） | 已实现 |
