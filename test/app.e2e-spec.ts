@@ -151,14 +151,15 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       expect(final.body.dealerHand.length).toBeGreaterThanOrEqual(2);
       expect(final.body.dealerScore).not.toBeNull();
 
-      // 终局后旧会话已移除，再操作 404
+      // 终局后同名玩家重放 act → 200 幂等返回同一终局视图（P1-4：不再 404/400）
       const again = await request(app.getHttpServer())
         .post(`/api/blackjack/sessions/${sessionId}/actions`)
         .set('Authorization', `Bearer ${auth.access_token}`)
-        .send({ action: 'stand' });
-      expect(again.status).toBe(404);
+        .send({ action: 'hit' });
+      expect(again.status).toBe(201);
+      expect(again.body).toEqual(final.body);
 
-      // 落库与统计（此前天牌重开的终局局也各落一条）
+      // 落库与统计（此前天牌重开的终局局也各落一条；重放不重复落库）
       const records = await request(app.getHttpServer())
         .get('/api/game-records?game_type=blackjack')
         .set('Authorization', `Bearer ${auth.access_token}`);
@@ -195,7 +196,8 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       const auth = await registerUser();
       const { sessionId } = await startPlayableBlackjack(auth.access_token);
 
-      // supertest 对 4xx 响应也会 resolve，按响应状态码断言：恰好一次 2xx，一次 404
+      // supertest 对 4xx 响应也会 resolve。并发窗口下第二个请求或命中终局幂等重放（201），
+      // 或落在「已置终态但落库未完成」的瞬态窗口（400 对局已结束）；不变量是恰好一次结算
       const statuses = await Promise.all([
         request(app.getHttpServer())
           .post(`/api/blackjack/sessions/${sessionId}/actions`)
@@ -209,7 +211,8 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
           .then((res) => res.status),
       ]);
       statuses.sort((a, b) => a - b);
-      expect(statuses).toEqual([201, 404]);
+      expect(statuses[0]).toBe(201);
+      expect([201, 400]).toContain(statuses[1]);
 
       // 按 sessionId 过滤（开局的天牌重开也会落库，全表计数会误伤）
       const rows = await queryTestDb<{ session_id: string; result: string }>(

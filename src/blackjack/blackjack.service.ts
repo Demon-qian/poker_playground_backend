@@ -20,11 +20,19 @@ import { judgeRound } from './rules/judge.js';
  * 21 点应用层：对局生命周期编排（开局 / 要牌 / 停牌 / 结算落库）。
  * 只负责流程编排与权限校验，点数、庄家策略、胜负判定一律委托 rules/ 纯函数层。
  * 会话存内存（首期限制，见 docs/architecture.md），服务重启即失效。
+ *
+ * 结算故障语义（P1-4 整改）：
+ * - 结算成功（落库完成）后保留终局视图快照：同名玩家重复 act 终局会话 → 幂等重放返回缓存视图，
+ *   不再返回 404/400；他人操作仍返回 403
+ * - sessions.delete 移到 recordRound 成功之后：落库失败时恢复 act 前的 deck/hands/status
+ *   快照并原样抛错，客户端可安全重试同一动作
  */
 @Injectable()
 export class BlackjackService {
-  /** sessionId → 对局会话 */
+  /** sessionId → 对局会话（结算成功后移除） */
   private readonly sessions = new Map<string, BlackjackSession>();
+  /** sessionId → 终局视图快照（结算落库成功后写入，供同名玩家幂等重放；随服务重启清空） */
+  private readonly finishedViews = new Map<string, { playerId: number; view: BlackjackStateView }>();
 
   constructor(private readonly gameRecordService: GameRecordService) {}
 
@@ -41,10 +49,14 @@ export class BlackjackService {
     };
     this.sessions.set(session.sessionId, session);
 
-    // 任一方天牌直接终局
+    // 任一方天牌直接终局（开局即发牌，快照即当前发牌结果）
     if (isBlackjack(session.playerHand) || isBlackjack(session.dealerHand)) {
       const outcome = judgeRound(session.playerHand, session.dealerHand);
-      return this.finish(session, outcome);
+      return this.finish(session, outcome, {
+        deck: [...session.deck],
+        playerHand: [...session.playerHand],
+        dealerHand: [...session.dealerHand],
+      });
     }
     return this.toView(session, false, null);
   }
@@ -54,6 +66,14 @@ export class BlackjackService {
     sessionId: string,
     action: BlackjackAction,
   ): Promise<BlackjackStateView> {
+    // 终局会话幂等重放：先于 sessions 查找（结算成功后会话已移除，只留终局视图）
+    const finished = this.finishedViews.get(sessionId);
+    if (finished) {
+      if (finished.playerId !== playerId) {
+        throw new ForbiddenException('不能操作他人的对局');
+      }
+      return finished.view;
+    }
     const session = this.sessions.get(sessionId);
     if (!session) {
       throw new NotFoundException('对局不存在或已结束（服务重启后旧会话失效，请重新开局）');
@@ -67,42 +87,83 @@ export class BlackjackService {
     if (action !== 'hit' && action !== 'stand') {
       throw new BadRequestException(`无效的操作类型: ${String(action)}`);
     }
-    return action === 'hit' ? this.hit(session) : this.stand(session);
+
+    // act 前快照：结算落库失败时恢复到此状态，客户端可重试同一动作
+    const snapshot = {
+      deck: [...session.deck],
+      playerHand: [...session.playerHand],
+      dealerHand: [...session.dealerHand],
+    };
+    try {
+      return action === 'hit' ? await this.hit(session, snapshot) : await this.stand(session, snapshot);
+    } catch (e) {
+      this.restoreSession(session, snapshot);
+      throw e;
+    }
   }
 
-  private async hit(session: BlackjackSession): Promise<BlackjackStateView> {
+  private async hit(
+    session: BlackjackSession,
+    snapshot: SessionSnapshot,
+  ): Promise<BlackjackStateView> {
     session.playerHand.push(session.deck.pop()!);
     if (isBust(session.playerHand)) {
-      return this.finish(session, 'lose');
+      return this.finish(session, 'lose', snapshot);
     }
     return this.toView(session, false, null);
   }
 
-  private async stand(session: BlackjackSession): Promise<BlackjackStateView> {
+  private async stand(
+    session: BlackjackSession,
+    snapshot: SessionSnapshot,
+  ): Promise<BlackjackStateView> {
     while (session.deck.length > 0 && dealerShouldHit(session.dealerHand)) {
       session.dealerHand.push(session.deck.pop()!);
     }
     const outcome = judgeRound(session.playerHand, session.dealerHand);
-    return this.finish(session, outcome);
+    return this.finish(session, outcome, snapshot);
+  }
+
+  /** act 前会话快照（深拷贝 deck/hands，落库失败恢复用） */
+  private restoreSession(session: BlackjackSession, snapshot: SessionSnapshot): void {
+    session.deck = [...snapshot.deck];
+    session.playerHand = [...snapshot.playerHand];
+    session.dealerHand = [...snapshot.dealerHand];
+    session.status = 'player_turn';
   }
 
   /**
-   * 结算：先置终态并移除内存会话（并发请求无法二次推进状态），
-   * 再通过 GameRecordService 幂等落库（game_record + 明细 + 统计）。
+   * 结算：置终态并组装终局视图，recordRound 成功（幂等落库）后才移除内存会话
+   * 并写入终局视图快照（供同名玩家幂等重放）；落库失败则恢复 act 前快照并原样抛错。
    */
-  private async finish(session: BlackjackSession, outcome: GameResult): Promise<BlackjackStateView> {
+  private async finish(
+    session: BlackjackSession,
+    outcome: GameResult,
+    snapshot: SessionSnapshot,
+  ): Promise<BlackjackStateView> {
     session.status = 'finished';
-    this.sessions.delete(session.sessionId);
-    await this.gameRecordService.recordRound({
-      sessionId: session.sessionId,
-      gameType: 'blackjack',
+    const view = this.toView(session, true, outcome);
+    try {
+      await this.gameRecordService.recordRound({
+        sessionId: session.sessionId,
+        gameType: 'blackjack',
+        playerId: session.playerId,
+        result: outcome,
+        startedAt: session.startedAt,
+        endedAt: new Date(),
+        detail: this.toRoundDetail(session),
+      });
+    } catch (e) {
+      // 落库失败：恢复 act 前状态，会话保留（客户端可重试同一动作）
+      this.restoreSession(session, snapshot);
+      throw e;
+    }
+    this.finishedViews.set(session.sessionId, {
       playerId: session.playerId,
-      result: outcome,
-      startedAt: session.startedAt,
-      endedAt: new Date(),
-      detail: this.toRoundDetail(session),
+      view: { ...view, playerHand: [...view.playerHand], dealerHand: [...view.dealerHand] },
     });
-    return this.toView(session, true, outcome);
+    this.sessions.delete(session.sessionId);
+    return view;
   }
 
   private toRoundDetail(session: BlackjackSession): BlackjackRoundDetail {
@@ -145,6 +206,13 @@ export interface BlackjackSession {
   dealerHand: Card[];
   status: 'player_turn' | 'finished';
   startedAt: Date;
+}
+
+/** act 前会话快照：落库失败时恢复，保证客户端可重试同一动作 */
+export interface SessionSnapshot {
+  deck: Card[];
+  playerHand: Card[];
+  dealerHand: Card[];
 }
 
 export interface BlackjackStateView {

@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RunningFastService } from '../src/running-fast/running-fast.service.js';
 import type { Card } from '../src/common/cards/types.js';
@@ -116,23 +116,66 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
     );
   });
 
-  it('终局后再次操作返回 404，落库失败会话也已先移除（P1-2）', async () => {
+  it('终局后同名玩家重放 act 返回缓存终局视图（幂等），他人操作 403（P1-4）', async () => {
     setHands([c('3'), c('7', 'C'), c('7', 'D')], [c('4', 'H')], [c('5', 'S'), c('6', 'S')]);
     const started = await service.startGame(1);
-    await service.act(1, started.sessionId, { type: 'play', cards: [c('3')] });
-    await expect(service.act(1, started.sessionId, { type: 'pass' })).rejects.toThrow(
-      NotFoundException,
-    );
+    const final = await service.act(1, started.sessionId, { type: 'play', cards: [c('3')] });
+    expect(final.status).toBe('finished');
+    expect(final.result).toBe('lose');
 
-    // 落库失败路径：会话在 await recordRound 之前已移除
+    // 幂等重放：不再返回 404/400，返回同一终局视图，且不重复落库
+    const replay = await service.act(1, started.sessionId, { type: 'pass' });
+    expect(replay).toEqual(final);
+    expect(replay.status).toBe('finished');
+    expect(replay.result).toBe('lose');
+    expect(recordRound).toHaveBeenCalledTimes(1);
+
+    // 他人操作终局会话 → 403
+    await expect(
+      service.act(2, started.sessionId, { type: 'pass' }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('落库失败恢复：会话回滚到 act 前状态，重试同一动作可完成终局（P1-4）', async () => {
     setHands([c('3'), c('7', 'C'), c('7', 'D')], [c('4', 'H')], [c('5', 'S'), c('6', 'S')]);
-    const another = await service.startGame(1);
+    const started = await service.startGame(1);
     recordRound.mockRejectedValueOnce(new Error('db down'));
-    await expect(service.act(1, another.sessionId, { type: 'play', cards: [c('3')] })).rejects.toThrow(
-      'db down',
+    await expect(
+      service.act(1, started.sessionId, { type: 'play', cards: [c('3')] }),
+    ).rejects.toThrow('db down');
+
+    // 会话未被移除（已回滚到 act 前），重试同一动作 → 正常终局
+    const view = await service.act(1, started.sessionId, { type: 'play', cards: [c('3')] });
+    expect(view.status).toBe('finished');
+    expect(view.result).toBe('lose');
+    expect(recordRound).toHaveBeenCalledTimes(2);
+  });
+
+  it('非法出牌错误粒度：压不起 / 牌型错误 / 手上没有这张牌分别返回不同文案（P1-5）', async () => {
+    setHands(
+      [c('3'), c('3', 'D'), c('7', 'C')],
+      [c('4', 'H'), c('9', 'C')],
+      [c('5', 'S'), c('5', 'D')],
     );
-    await expect(service.act(1, another.sessionId, { type: 'pass' })).rejects.toThrow(
-      NotFoundException,
-    );
+    const started = await service.startGame(1);
+    // 玩家出 3 → bot-1 压 4H → bot-2 过 → 回到玩家，桌面为 bot-1 的单张 4
+    await service.act(1, started.sessionId, { type: 'play', cards: [c('3')] });
+
+    // 压不起：单张 3 压不起单张 4
+    await expect(
+      service.act(1, started.sessionId, { type: 'play', cards: [c('3', 'D')] }),
+    ).rejects.toThrow('压不起上家的牌');
+
+    // 牌型错误：两张不同点散牌不成牌型
+    await expect(
+      service.act(1, started.sessionId, { type: 'play', cards: [c('7', 'C'), c('3', 'D')] }),
+    ).rejects.toThrow('牌型不符合规则');
+
+    // 手上没有这张牌：8H 不在玩家手里
+    await expect(
+      service.act(1, started.sessionId, { type: 'play', cards: [c('8', 'H')] }),
+    ).rejects.toThrow('手牌中没有这些牌');
+
+    expect(recordRound).not.toHaveBeenCalled();
   });
 });

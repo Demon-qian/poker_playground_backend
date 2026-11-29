@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dealHands } from '../src/running-fast/rules/deal.js';
 import { identifyCombo } from '../src/running-fast/rules/combo.js';
 import { canBeat } from '../src/running-fast/rules/compare.js';
-import { enumerateCombos, isLegalPlay, legalMoves } from '../src/running-fast/rules/legal-moves.js';
+import { checkLegalPlay, enumerateCombos, legalMoves } from '../src/running-fast/rules/legal-moves.js';
 import { botChoosePlay } from '../src/running-fast/rules/strategy.js';
 import { nextSeat } from '../src/running-fast/rules/types.js';
 import type { Combo, TablePlay } from '../src/running-fast/rules/types.js';
@@ -156,22 +156,40 @@ describe('legalMoves', () => {
   });
 });
 
-describe('isLegalPlay', () => {
+describe('checkLegalPlay', () => {
   it('合法出牌返回识别结果', () => {
     const hand = [c('5'), c('5', 'H'), c('9')];
     const table: TablePlay = { seat: 'bot-1', combo: comboOf([c('4')]) };
-    expect(isLegalPlay(hand, table, 'player', [c('5')])?.kind).toBe('single');
+    expect(checkLegalPlay(hand, table, 'player', [c('5')])).toEqual({
+      ok: true,
+      combo: expect.objectContaining({ kind: 'single' }),
+    });
     // 对子不能压单张（不同牌型）
-    expect(isLegalPlay(hand, table, 'player', [c('5'), c('5', 'H')])).toBeNull();
-    expect(isLegalPlay(hand, table, 'player', [c('9')])?.kind).toBe('single');
+    expect(checkLegalPlay(hand, table, 'player', [c('5'), c('5', 'H')])).toEqual({
+      ok: false,
+      reason: 'cannot-beat',
+    });
+    expect(checkLegalPlay(hand, table, 'player', [c('9')]).ok).toBe(true);
   });
 
-  it('压不起 / 不是合法牌型 / 手牌没有的牌返回 null', () => {
+  it('压不起 / 不是合法牌型 / 手牌没有的牌返回对应 reason（P1-5）', () => {
     const hand = [c('3')];
     const table: TablePlay = { seat: 'bot-1', combo: comboOf([c('9')]) };
-    expect(isLegalPlay(hand, table, 'player', [c('3')])).toBeNull();
-    expect(isLegalPlay(hand, null, 'player', [c('3'), c('9')])).toBeNull();
-    expect(isLegalPlay(hand, null, 'player', [c('9')])).toBeNull();
+    // 压不起
+    expect(checkLegalPlay(hand, table, 'player', [c('3')])).toEqual({
+      ok: false,
+      reason: 'cannot-beat',
+    });
+    // 牌型错误：两张不同点散牌
+    expect(checkLegalPlay(hand, null, 'player', [c('3'), c('9')])).toEqual({
+      ok: false,
+      reason: 'invalid-combo',
+    });
+    // 手上没有这张牌
+    expect(checkLegalPlay(hand, null, 'player', [c('9')])).toEqual({
+      ok: false,
+      reason: 'not-in-hand',
+    });
   });
 });
 
@@ -202,13 +220,13 @@ describe('botChoosePlay', () => {
   });
 });
 
-describe('isLegalPlay 同点数不同花色与手牌归属（P0-2）', () => {
+describe('checkLegalPlay 同点数不同花色与手牌归属（P0-2）', () => {
   it('同点数任意花色均可压更小单张（修复前仅代表牌花色合法）', () => {
     const hand = [c('8', 'S'), c('8', 'H'), c('9')];
     const table: TablePlay = { seat: 'bot-1', combo: comboOf([c('7', 'D')]) };
-    expect(isLegalPlay(hand, table, 'player', [c('8', 'H')])?.kind).toBe('single');
-    expect(isLegalPlay(hand, table, 'player', [c('8', 'S')])?.kind).toBe('single');
-    expect(isLegalPlay(hand, table, 'player', [c('9')])?.kind).toBe('single');
+    expect(checkLegalPlay(hand, table, 'player', [c('8', 'H')]).ok).toBe(true);
+    expect(checkLegalPlay(hand, table, 'player', [c('8', 'S')]).ok).toBe(true);
+    expect(checkLegalPlay(hand, table, 'player', [c('9')]).ok).toBe(true);
   });
 
   it('顺子不限定花色，只按主点比大小', () => {
@@ -217,20 +235,27 @@ describe('isLegalPlay 同点数不同花色与手牌归属（P0-2）', () => {
       seat: 'bot-1',
       combo: comboOf([c('3', 'S'), c('4', 'S'), c('5', 'S'), c('6', 'S'), c('7', 'S')]),
     };
-    expect(isLegalPlay(hand, table, 'player', hand)?.kind).toBe('straight');
+    const result = checkLegalPlay(hand, table, 'player', hand);
+    expect(result.ok && result.combo.kind).toBe('straight');
   });
 
-  it('出手里没有的牌返回 null（手牌归属校验）', () => {
+  it('出手里没有的牌返回 not-in-hand（手牌归属校验）', () => {
     const hand = [c('8', 'S'), c('8', 'H')];
     // 8C 不在手
-    expect(isLegalPlay(hand, null, 'player', [c('8', 'C')])).toBeNull();
+    expect(checkLegalPlay(hand, null, 'player', [c('8', 'C')])).toEqual({
+      ok: false,
+      reason: 'not-in-hand',
+    });
     // 同一张牌出两次（服务层另有重复校验）
-    expect(isLegalPlay(hand, null, 'player', [c('8', 'S'), c('8', 'S')])).toBeNull();
+    expect(checkLegalPlay(hand, null, 'player', [c('8', 'S'), c('8', 'S')])).toEqual({
+      ok: false,
+      reason: 'not-in-hand',
+    });
   });
 
   it('自由出牌权（上家是自己）可出任意合法牌型', () => {
     const hand = [c('3')];
     const table: TablePlay = { seat: 'player', combo: comboOf([c('K')]) };
-    expect(isLegalPlay(hand, table, 'player', [c('3')])?.kind).toBe('single');
+    expect(checkLegalPlay(hand, table, 'player', [c('3')]).ok).toBe(true);
   });
 });

@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlackjackService } from '../src/blackjack/blackjack.service.js';
 import type { BlackjackAction } from '../src/blackjack/dto/blackjack.dto.js';
@@ -70,18 +70,33 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
     expect(recordRound).not.toHaveBeenCalled();
   });
 
-  it('终局后再次操作返回 404（会话已移除）', async () => {
+  it('终局后同名玩家重放 act 返回缓存终局视图（幂等），他人操作 403（P1-4）', async () => {
     setDeck(c('10'), c('9', 'H'), c('3'), c('2', 'H'), c('3', 'D'));
     const started = await service.startGame(1);
-    await service.act(1, started.sessionId, 'stand');
-    await expect(service.act(1, started.sessionId, 'hit')).rejects.toThrow(NotFoundException);
+    const final = await service.act(1, started.sessionId, 'stand');
+    expect(final.status).toBe('finished');
+    expect(final.result).toBe('win');
+
+    // 幂等重放：不再返回 404/400，返回同一终局视图，且不重复落库
+    const replay = await service.act(1, started.sessionId, 'hit');
+    expect(replay).toEqual(final);
+    expect(replay.status).toBe('finished');
+    expect(recordRound).toHaveBeenCalledTimes(1);
+
+    // 他人操作终局会话 → 403
+    await expect(service.act(2, started.sessionId, 'hit')).rejects.toThrow(ForbiddenException);
   });
 
-  it('落库失败时会话已先移除，后续请求 404（P1-2）', async () => {
+  it('落库失败恢复：会话回滚到 act 前，重试同一动作可完成终局（P1-4）', async () => {
     setDeck(c('10'), c('9', 'H'), c('3'), c('2', 'H'), c('3', 'D'));
     const started = await service.startGame(1);
     recordRound.mockRejectedValueOnce(new Error('db down'));
     await expect(service.act(1, started.sessionId, 'stand')).rejects.toThrow('db down');
-    await expect(service.act(1, started.sessionId, 'stand')).rejects.toThrow(NotFoundException);
+
+    // 会话未被移除（已回滚到 act 前），重试同一动作 → 正常终局
+    const view = await service.act(1, started.sessionId, 'stand');
+    expect(view.status).toBe('finished');
+    expect(view.result).toBe('win');
+    expect(recordRound).toHaveBeenCalledTimes(2);
   });
 });
