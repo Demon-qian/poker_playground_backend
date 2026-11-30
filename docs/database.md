@@ -16,6 +16,21 @@
   - 时间列统一 `datetime(3)`（毫秒精度），应用与 MySQL 会话时区统一 UTC
 - 连接配置：见 `.env`（`DB_HOST` / `DB_PORT` / `DB_USERNAME` / `DB_PASSWORD` / `DB_DATABASE`）
 
+### 专用实例（2026-11-30 起）
+
+本项目的库运行在**专用 MySQL 实例**上，与同机其他项目（Library Management System 等，3306 共享实例）隔离：
+
+| 项 | 值 |
+|---|---|
+| 端口 | `3307`（`.env` 的 `DB_PORT`，其余连接参数不变） |
+| 数据目录 | `D:\MySQL\poker-instance\data`（NTFS，`lower_case_table_names=2`，与 3306 实例口径一致） |
+| 二进制 | 复用 `/mnt/d/MySQL/mysql-8.0.45`（WSL 内运行，免 root 独立实例，同 3306 模式） |
+| 启停 | `bash /mnt/d/MySQL/poker-instance/poker-mysql.sh start\|stop\|status`（WSL 内；手动 daemonize，常驻运行，**不随 3306 实例的 watchdog 启停**） |
+| root / 应用账号 | 与 3306 实例同凭据；应用账号 `qianxiayanyu` 授权 `poker_playground%`（e2e 测试库自动建销仍可用） |
+| 迁移备份 | 迁移前旧库已导出 `D:\MySQL\poker-instance\seed.sql`；3306 旧实例中的 `poker_playground` 库保留作回滚备份，确认新实例稳定后可删除 |
+
+注意：新实例为手动 daemonize 常驻，**电脑重启后需先执行 `poker-mysql.sh start` 再启动后端**（如需开机自启可 systemd 化，参照 `/etc/systemd/system/mysql-wsl.service`）。
+
 ## 已确认决策（2026-11-18，含评审采纳项）
 
 1. **对局细节拆表**：每款游戏独立明细表，公共实体零改动（新增游戏不改公共表 / 公共实体）
