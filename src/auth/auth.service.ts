@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { randomBytes } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
@@ -39,6 +40,11 @@ export class AuthService {
 
     if (username.length < 2 || username.length > 50) {
       throw new BadRequestException('用户名长度需在 2-50 个字符之间');
+    }
+    // 注销保留前缀（2026-11-30 二期 P1）：注销账号占用 deleted_<id> 用户名，
+    // 注册侧拒绝该前缀（大小写不敏感）保证注销改名永不冲突
+    if (/^deleted_/i.test(username)) {
+      throw new ConflictException('该用户名为保留前缀，不可注册');
     }
     if (password.length < 6 || password.length > 72) {
       throw new BadRequestException('密码长度需在 6-72 个字符之间');
@@ -81,5 +87,32 @@ export class AuthService {
       access_token,
       player: { id: player.id, username: player.username, nickname: player.nickname },
     };
+  }
+
+  /**
+   * 注销账号（2026-11-30 二期 P1，方案见 docs/database.md「账号注销方案」）：
+   * 匿名化 UPDATE，无 DDL——username → deleted_<playerId>、nickname → 已注销用户、
+   * password_hash → 随机强密码重 bcrypt（原密码永久失效）；game_record / 明细 / 统计
+   * 全部保留（记录不可变）。已签发 JWT 有效期内仍可用（无状态限制）：
+   * 注销后进行中对局允许打完并正常结算（2026-11-30 D1 决策）。
+   *
+   * 幂等语义：username 已为 deleted_<自身 id> 视为已注销，直接成功返回，
+   * 不重新生成 bcrypt 哈希（避免每次重复注销都无意义地重写）。
+   */
+  async deleteAccount(playerId: number): Promise<{ deleted: true }> {
+    const player = await this.playersRepository.findOne({ where: { id: playerId } });
+    if (!player) {
+      throw new NotFoundException('账号不存在');
+    }
+    if (player.username === `deleted_${playerId}`) {
+      return { deleted: true };
+    }
+    const randomPassword = randomBytes(32).toString('hex');
+    await this.playersRepository.update(playerId, {
+      username: `deleted_${playerId}`,
+      nickname: '已注销用户',
+      passwordHash: await bcrypt.hash(randomPassword, BCRYPT_ROUNDS),
+    });
+    return { deleted: true };
   }
 }

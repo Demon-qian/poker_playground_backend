@@ -25,8 +25,9 @@
 
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
-| POST | `/api/auth/register` | 注册：`{ username, password, nickname }` → `{ access_token, player }` | 已实现 |
+| POST | `/api/auth/register` | 注册：`{ username, password, nickname }` → `{ access_token, player }`；用户名不可使用保留前缀 `deleted_`（大小写不敏感，注销账号占用） | 已实现 |
 | POST | `/api/auth/login` | 登录：`{ username, password }` → `{ access_token, player }` | 已实现 |
+| DELETE | `/api/auth/account` | 注销账号（需 JWT，幂等）：匿名化本人账号（`username → deleted_<id>`、`nickname → 已注销用户`、密码哈希随机重置），`game_record` / 明细 / 统计全部保留；响应 `{ deleted: true }`。已签发 JWT 有效期内仍可用，注销后进行中对局可打完并正常结算（2026-11-30 二期 P1） | 已实现 |
 
 - username 注册时 trim，大小写不敏感（ci 排序规则）
 
@@ -61,6 +62,7 @@
 - 终局：第一个出完手牌者获胜，真人赢记 `win` 否则 `lose`；`revealedHands` 揭示两名电脑手牌
 - 结算由服务端自动完成（`game_record` + `running_fast_round` + 统计，幂等），无独立结算接口
 - 终局会话幂等重放：同名玩家对已终局会话再次提交动作 → 返回缓存的终局视图（201，HTTP 状态与首次相同），不重复落库；他人操作 403。落库失败时会话回滚到操作前状态，可重试同一动作（2026-11-29 P1-4 整改）
+- **重放缓存有上限**（二期 P2 约定）：缓存满后淘汰最旧的终局视图，被淘汰会话的重放返回 404（与服务重启失效同口径，前端已有「重新开局」兜底语义）
 - 服务重启后旧会话与终局重放缓存均失效（首期会话存内存），前端需引导重新开局
 
 ### 记录与统计（需登录）

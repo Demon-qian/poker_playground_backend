@@ -12,10 +12,13 @@ describe('loadEnvFile（.env 加载器）', () => {
 
   it('.env 中的键在未预设时会被加载', () => {
     // 单测进程此前可能已加载 .env；先删除再触发加载，验证值来自 .env
+    // 不硬编码具体端口（.env 随环境演进：3306 共享实例 → 3307 专用实例），
+    // 加载器职责是「键存在且为字符串」，具体值由部署环境决定
     const original = process.env.DB_PORT;
     delete process.env.DB_PORT;
     loadEnvFile();
-    expect(process.env.DB_PORT).toBe('3306');
+    expect(typeof process.env.DB_PORT).toBe('string');
+    expect(process.env.DB_PORT!.length).toBeGreaterThan(0);
     process.env.DB_PORT = original;
   });
 });

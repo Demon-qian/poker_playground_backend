@@ -407,4 +407,75 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       });
     });
   });
+
+  describe('账号注销全链路（二期 P1，D1 决策：注销后对局打完并正常结算）', () => {
+    it('注销匿名化 → 旧 token 可打完进行中对局并正常落库 → 原用户名重新注册后历史不串台', async () => {
+      // 1. 注册专用账号并开局
+      const auth = await registerUser(`doomed_${Date.now()}_${userSeq}`);
+      const started = await request(app.getHttpServer())
+        .post('/api/blackjack/sessions')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(started.status).toBe(201);
+
+      // 2. 注销（匿名化）
+      const del = await request(app.getHttpServer())
+        .delete('/api/auth/account')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(del.status).toBe(200);
+      expect(del.body).toEqual({ deleted: true });
+
+      // 3. D1：旧 token 有效期内继续 act——hit（可能爆牌或推进）→ stand 至终局，正常落库
+      await request(app.getHttpServer())
+        .post(`/api/blackjack/sessions/${started.body.sessionId}/actions`)
+        .set('Authorization', `Bearer ${auth.access_token}`)
+        .send({ action: 'hit' });
+      const final = await request(app.getHttpServer())
+        .post(`/api/blackjack/sessions/${started.body.sessionId}/actions`)
+        .set('Authorization', `Bearer ${auth.access_token}`)
+        .send({ action: 'stand' });
+      expect(final.status).toBe(201);
+      expect(final.body.status).toBe('finished');
+      // DB 实查：该对局已落库且挂在原 player_id 下
+      const db = await queryTestDb(
+        `SELECT player_id, result FROM game_record WHERE session_id = '${started.body.sessionId}'`,
+      );
+      expect(db[0].player_id).toBe(auth.player.id);
+
+      // 4. 原用户名重新注册成功（唯一约束已释放），且拿到不同的 player_id
+      const reReg = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({
+          username: auth.player.username,
+          password: 'password123',
+          nickname: '新住户',
+        });
+      expect(reReg.status).toBe(201);
+      expect(reReg.body.player.id).not.toBe(auth.player.id);
+
+      // 5. 历史/统计互不串台：原 player 的记录保留，新账号统计为空
+      const dbRows = await queryTestDb(
+        `SELECT player_id FROM game_record WHERE player_id = ${auth.player.id}`,
+      );
+      expect(dbRows.length).toBeGreaterThan(0);
+      const newStats = await request(app.getHttpServer())
+        .get('/api/stats')
+        .set('Authorization', `Bearer ${reReg.body.access_token}`);
+      expect(newStats.status).toBe(200);
+      expect(newStats.body).toEqual([]);
+
+      // 6. 重复注销幂等：再次注销直接成功
+      const again = await request(app.getHttpServer())
+        .delete('/api/auth/account')
+        .set('Authorization', `Bearer ${auth.access_token}`);
+      expect(again.status).toBe(200);
+      expect(again.body).toEqual({ deleted: true });
+    });
+
+    it('注册拒绝 deleted_ 保留前缀（大小写不敏感）', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({ username: 'DELETED_999', password: 'password123', nickname: 'x' });
+      expect(res.status).toBe(409);
+    });
+  });
 });
