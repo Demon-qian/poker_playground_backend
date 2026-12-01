@@ -116,25 +116,29 @@ describe('AuthService', () => {
     });
   });
 
-  describe('deleteAccount（二期 P1，方案见 docs/database.md）', () => {
-    it('匿名化本人账号：username/nickname/password_hash 按方案 UPDATE', async () => {
-      playersRepository.findOne.mockResolvedValue({
-        id: 5,
-        username: 'alice',
-        nickname: '爱丽丝',
-        passwordHash: 'old-hash',
-      });
+  describe('deleteAccount（二期 P1，方案见 docs/database.md；2026-11-30 收尾整改为原子条件 UPDATE）', () => {
+    it('匿名化本人账号：原子条件 UPDATE（排除已注销）+ payload 按方案', async () => {
+      playersRepository.update.mockResolvedValue({ affected: 1 });
       const result = await service.deleteAccount(5);
       expect(result).toEqual({ deleted: true });
       expect(playersRepository.update).toHaveBeenCalledTimes(1);
-      const payload = playersRepository.update.mock.calls[0][1] as Record<string, string>;
+      const [criteria, payload] = playersRepository.update.mock.calls[0] as [
+        Record<string, unknown>,
+        Record<string, string>,
+      ];
+      // 条件：id 匹配 + 排除已注销用户名（并发/重复注销不会二次改写）
+      expect(criteria.id).toBe(5);
+      expect(criteria.username).toBeDefined();
+      // payload 按方案
       expect(payload.username).toBe('deleted_5');
       expect(payload.nickname).toBe('已注销用户');
-      // 新哈希与旧哈希不同（随机强密码重 bcrypt），且无法由原密码推出
       expect(payload.passwordHash).not.toBe('old-hash');
+      // affected=1：无需再查
+      expect(playersRepository.findOne).not.toHaveBeenCalled();
     });
 
-    it('重复注销幂等：已为 deleted_<id> 时直接成功，不再重写哈希', async () => {
+    it('affected=0 且账号已注销：幂等成功且不重写哈希（重复/并发注销）', async () => {
+      playersRepository.update.mockResolvedValue({ affected: 0 });
       playersRepository.findOne.mockResolvedValue({
         id: 5,
         username: 'deleted_5',
@@ -143,22 +147,18 @@ describe('AuthService', () => {
       });
       const result = await service.deleteAccount(5);
       expect(result).toEqual({ deleted: true });
-      expect(playersRepository.update).not.toHaveBeenCalled();
+      expect(playersRepository.update).toHaveBeenCalledTimes(1);
     });
 
-    it('账号不存在时抛 NotFoundException', async () => {
+    it('affected=0 且账号不存在：抛 NotFoundException', async () => {
+      playersRepository.update.mockResolvedValue({ affected: 0 });
       playersRepository.findOne.mockResolvedValue(null);
       await expect(service.deleteAccount(999)).rejects.toThrow(NotFoundException);
     });
 
     it('注销后原密码登录 401（密码哈希已被随机密码替换）', async () => {
       // 注销：真实 bcrypt 生成随机新哈希
-      playersRepository.findOne.mockResolvedValueOnce({
-        id: 5,
-        username: 'alice',
-        nickname: '爱丽丝',
-        passwordHash: 'old-hash',
-      });
+      playersRepository.update.mockResolvedValue({ affected: 1 });
       await service.deleteAccount(5);
       const newHash = (playersRepository.update.mock.calls[0][1] as Record<string, string>)
         .passwordHash;

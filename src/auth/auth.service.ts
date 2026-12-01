@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { Not } from 'typeorm';
 import { randomBytes } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -96,23 +97,27 @@ export class AuthService {
    * 全部保留（记录不可变）。已签发 JWT 有效期内仍可用（无状态限制）：
    * 注销后进行中对局允许打完并正常结算（2026-11-30 D1 决策）。
    *
-   * 幂等语义：username 已为 deleted_<自身 id> 视为已注销，直接成功返回，
-   * 不重新生成 bcrypt 哈希（避免每次重复注销都无意义地重写）。
+   * 幂等语义（2026-11-30 收尾整改）：**原子条件 UPDATE**——
+   * WHERE id = ? AND username <> deleted_<id>，并发注销只有一个请求真正改写；
+   * affected = 0 时再查一次区分「已注销（幂等成功，不重写哈希）」与「不存在（404）」。
    */
   async deleteAccount(playerId: number): Promise<{ deleted: true }> {
-    const player = await this.playersRepository.findOne({ where: { id: playerId } });
-    if (!player) {
-      throw new NotFoundException('账号不存在');
+    const deletedUsername = `deleted_${playerId}`;
+    const result = await this.playersRepository.update(
+      { id: playerId, username: Not(deletedUsername) },
+      {
+        username: deletedUsername,
+        nickname: '已注销用户',
+        passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), BCRYPT_ROUNDS),
+      },
+    );
+    if ((result.affected ?? 0) === 0) {
+      const player = await this.playersRepository.findOne({ where: { id: playerId } });
+      if (!player) {
+        throw new NotFoundException('账号不存在');
+      }
+      // 已注销（幂等成功，不重写哈希）
     }
-    if (player.username === `deleted_${playerId}`) {
-      return { deleted: true };
-    }
-    const randomPassword = randomBytes(32).toString('hex');
-    await this.playersRepository.update(playerId, {
-      username: `deleted_${playerId}`,
-      nickname: '已注销用户',
-      passwordHash: await bcrypt.hash(randomPassword, BCRYPT_ROUNDS),
-    });
     return { deleted: true };
   }
 }

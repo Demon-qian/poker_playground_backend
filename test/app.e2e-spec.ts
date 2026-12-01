@@ -424,11 +424,7 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       expect(del.status).toBe(200);
       expect(del.body).toEqual({ deleted: true });
 
-      // 3. D1：旧 token 有效期内继续 act——hit（可能爆牌或推进）→ stand 至终局，正常落库
-      await request(app.getHttpServer())
-        .post(`/api/blackjack/sessions/${started.body.sessionId}/actions`)
-        .set('Authorization', `Bearer ${auth.access_token}`)
-        .send({ action: 'hit' });
+      // 3. D1：旧 token 有效期内继续 act——直接 stand（确定性终局，无 hit 爆牌抖动），正常落库
       const final = await request(app.getHttpServer())
         .post(`/api/blackjack/sessions/${started.body.sessionId}/actions`)
         .set('Authorization', `Bearer ${auth.access_token}`)
