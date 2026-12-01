@@ -177,6 +177,46 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
     expect(replay3.status).toBe('finished');
   });
 
+  it('新牌型回归：三带一出牌后 table.kind 正确，bot 压不起回玩家（P3 收尾）', async () => {
+    // 玩家 trio-single（333+5）留 1 张；bots 只有单张 2 → 跨形态互不压 → 双双过牌回玩家
+    setHands([c('3'), c('3', 'H'), c('3', 'D'), c('5'), c('7')], [c('2')], [c('2', 'H')]);
+    const started = await service.startGame(1);
+    const view = await service.act(1, started.sessionId, {
+      type: 'play',
+      cards: [c('3'), c('3', 'H'), c('3', 'D'), c('5')],
+    });
+    expect(view.table).not.toBeNull();
+    expect(view.table!.seat).toBe('player');
+    expect(view.table!.kind).toBe('trio-single');
+    // 双 bot 过牌 → 玩家获得自由出牌权（回合语义经 freeTurn 表达）
+    expect(view.freeTurn).toBe(true);
+  });
+
+  it('新牌型回归：飞机带单出牌后 table.kind 正确（P3 收尾）', async () => {
+    // 玩家 plane-single（333 444 + 55）留 1 张；bots 只有单张 → 压不起 → 回玩家
+    setHands(
+      [
+        c('3'), c('3', 'H'), c('3', 'D'),
+        c('4'), c('4', 'H'), c('4', 'D'),
+        c('5'), c('5', 'H'), c('9'),
+      ],
+      [c('10')],
+      [c('J')],
+    );
+    const started = await service.startGame(1);
+    const view = await service.act(1, started.sessionId, {
+      type: 'play',
+      cards: [c('3'), c('3', 'H'), c('3', 'D'), c('4'), c('4', 'H'), c('4', 'D'), c('5'), c('5', 'H')],
+    });
+    expect(view.table!.kind).toBe('plane-single');
+    expect(view.table!.cards).toHaveLength(8);
+    expect(view.freeTurn).toBe(true);
+  });
+
+  // 跨形态互不压制（plane-single 上的对子 → 400）不可在 service 层确定性构造：
+  // 贪心 bot 被压时永远存在更小 mainValue 的普通单张可压（table.kind 恒为首期 5 种），
+  // 玩家回手时必为自由出牌权（可出任意合法牌型）。互不压语义由 rules 层 canBeat 用例覆盖。
+
   it('非法出牌错误粒度：压不起 / 牌型错误 / 手上没有这张牌分别返回不同文案（P1-5）', async () => {
     setHands(
       [c('3'), c('3', 'D'), c('7', 'C')],

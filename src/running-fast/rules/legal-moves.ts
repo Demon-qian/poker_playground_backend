@@ -96,13 +96,17 @@ export function enumerateCombos(hand: Card[]): Combo[] {
   }
 
   // 三带一 / 三带二 / 飞机带单（二期 P3）：每个主体配一个代表带牌组合
-  // （带牌按点数从小到大、同点按花色顺序取，来自主体以外的组）
+  // （带牌按点数从小到大、同点按花色顺序取，来自主体以外的组；
+  //   带牌候选排除构成炸弹的 rank——bot 不拆炸弹，真人识别不受限，见 docs/rules.md）
   for (const tripleRank of tripleRanks) {
     const mainValue = RANK_VALUES[tripleRank];
     const mainCards = groups.get(tripleRank)!.slice(0, 3);
-    // 三带一：带点数最小的非主体单张
+    // 三带一：带点数最小的非主体单张（排除炸弹 rank）
     const singleDonor = sortedRanks.find(
-      (rank) => rank !== tripleRank && (groups.get(rank)?.length ?? 0) >= 1,
+      (rank) =>
+        rank !== tripleRank &&
+        (groups.get(rank)?.length ?? 0) >= 1 &&
+        (groups.get(rank)?.length ?? 0) < 4,
     );
     if (singleDonor) {
       combos.push({
@@ -111,9 +115,12 @@ export function enumerateCombos(hand: Card[]): Combo[] {
         cards: [...mainCards, groups.get(singleDonor)![0]],
       });
     }
-    // 三带二：带点数最小的非主体对子
+    // 三带二：带点数最小的非主体对子（排除炸弹 rank）
     const pairDonor = sortedRanks.find(
-      (rank) => rank !== tripleRank && (groups.get(rank)?.length ?? 0) >= 2,
+      (rank) =>
+        rank !== tripleRank &&
+        (groups.get(rank)?.length ?? 0) >= 2 &&
+        (groups.get(rank)?.length ?? 0) < 4,
     );
     if (pairDonor) {
       combos.push({
@@ -124,7 +131,8 @@ export function enumerateCombos(hand: Card[]): Combo[] {
     }
   }
 
-  // 飞机带单（二期 P3）：连续 ≥2 组三张为主体窗口，带牌取主体以外点数的单张（点数升序前 n 张）
+  // 飞机带单（二期 P3）：连续 ≥2 组三张为主体窗口；带牌按「点数升序、同点花色顺序」
+  // 展平主体以外的候选牌取前 n 张（允许同点 2 张带牌；排除炸弹 rank）
   for (let start = 0; start < tripleRanks.length; start++) {
     for (let end = start + PLANE_MIN_GROUPS; end <= tripleRanks.length; end++) {
       const window = tripleRanks.slice(start, end);
@@ -132,16 +140,15 @@ export function enumerateCombos(hand: Card[]): Combo[] {
         break;
       }
       const windowSet = new Set(window);
-      const kickers: Card[] = [];
+      const candidates: Card[] = [];
       for (const rank of sortedRanks) {
-        if (windowSet.has(rank)) {
+        if (windowSet.has(rank) || (groups.get(rank)?.length ?? 0) >= 4) {
           continue;
         }
-        kickers.push(groups.get(rank)![0]);
-        if (kickers.length === window.length) {
-          break;
-        }
+        // 带牌之间同点最多 2 张（细则约束）：每 rank 最多贡献 2 张候选
+        candidates.push(...groups.get(rank)!.slice(0, 2));
       }
+      const kickers = candidates.slice(0, window.length);
       if (kickers.length === window.length) {
         combos.push({
           kind: 'plane-single',

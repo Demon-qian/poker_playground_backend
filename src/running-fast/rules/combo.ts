@@ -141,7 +141,7 @@ function tryPlane(cards: Card[]): Combo | null {
     return null;
   }
 
-  // 最长连续三张段（并列时取主点最大的一段）
+  // 最长连续三张段（并列时取主点最低的一段，与枚举代表规则「主体取最低可用连续序列」一致）
   let bestStart = -1;
   let bestLength = 0;
   let start = 0;
@@ -174,13 +174,19 @@ function tryPlane(cards: Card[]): Combo | null {
   if (remaining.length === 0) {
     return { kind: 'plane', mainValue, cards };
   }
-  // 剩余恰好 n 张且带牌不与主体同点 → 飞机带单
+  // 剩余恰好 n 张 → 飞机带单，带牌约束（定稿细则）：
+  // ①带牌不得与主体同点；②带牌之间同点最多 2 张（任一点数 ≥3 张判非法，含 4 张）
   const mainRankSet = new Set(seqValues.map((value) => rankByValue(value, cards)));
   const tripleCount = bestLength;
-  if (remaining.length === tripleCount && remaining.every((card) => !mainRankSet.has(card.rank))) {
+  const remainingCounts = countByRank(remaining);
+  if (
+    remaining.length === tripleCount &&
+    remaining.every((card) => !mainRankSet.has(card.rank)) &&
+    [...remainingCounts.values()].every((count) => count < TRIPLE_SIZE)
+  ) {
     return { kind: 'plane-single', mainValue, cards };
   }
-  // 剩余不满足带牌约束（含带牌与主体同点）→ 识别失败，不回退更短序列
+  // 剩余不满足带牌约束（与主体同点 / 带牌内 ≥3 张同点 / 数量不符）→ 识别失败，不回退更短序列
   return null;
 }
 

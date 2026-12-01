@@ -269,7 +269,7 @@ describe('legalMoves / enumerateCombos 二期扩展牌型（P3 枚举代表性�
     expect(trioSingles[0].cards.some((card) => card.rank === '9')).toBe(false);
   });
 
-  it('飞机带单代表组合：主体取最低连续序列，带牌按点数升序取前 n 张', () => {
+  it('飞机带单代表组合：主体取最低连续序列，带牌按点数升序取前 n 张（允许同点 2 张）', () => {
     const hand = [
       c('3'), c('3', 'H'), c('3', 'D'),
       c('4'), c('4', 'H'), c('4', 'D'),
@@ -279,6 +279,28 @@ describe('legalMoves / enumerateCombos 二期扩展牌型（P3 枚举代表性�
     expect(planeSingles).toHaveLength(1);
     const kickers = planeSingles[0].cards.slice(6);
     expect(kickers.map((card) => card.rank).join(',')).toBe('5,9');
+  });
+
+  it('飞机带单代表组合：候选同点 2 张按牌展平取前 n 张（333444 + 55 + 9 → 带牌 5,5）', () => {
+    const hand = [
+      c('3'), c('3', 'H'), c('3', 'D'),
+      c('4'), c('4', 'H'), c('4', 'D'),
+      c('5'), c('5', 'H'), c('9'),
+    ];
+    const planeSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'plane-single');
+    expect(planeSingles).toHaveLength(1);
+    const kickers = planeSingles[0].cards.slice(6);
+    expect(kickers.map((card) => card.rank).join(',')).toBe('5,5');
+  });
+
+  it('三带一代表组合：带牌候选排除构成炸弹的 rank（bot 不拆炸弹）', () => {
+    // 两组炸弹（8888 / 9999）互为唯一带牌来源，均被排除 → 无任何 trio-single 代表组合
+    const hand = [
+      c('8'), c('8', 'H'), c('8', 'D'), c('8', 'C'),
+      c('9'), c('9', 'H'), c('9', 'D'), c('9', 'S'),
+    ];
+    const trioSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'trio-single');
+    expect(trioSingles).toHaveLength(0);
   });
 
   it('连对代表组合按窗口枚举', () => {
@@ -403,6 +425,61 @@ describe('identifyCombo 二期扩展牌型（P3 定稿细则）', () => {
         c('3', 'S'), c('5'),
       ]),
     ).toBeNull();
+  });
+
+  it('带牌约束：带牌内 3 张同点判非法；4 张同点带牌亦非法；2 张同点带牌合法（P3 收尾）', () => {
+    // 333444555 + 222：带牌 222 为 3 张同点 → 非法
+    expect(
+      identifyCombo([
+        c('3'), c('3', 'H'), c('3', 'D'),
+        c('4'), c('4', 'H'), c('4', 'D'),
+        c('5'), c('5', 'H'), c('5', 'D'),
+        c('2'), c('2', 'H'), c('2', 'D'),
+      ]),
+    ).toBeNull();
+    // 333444 + 2222（4 张同点带牌）→ 非法（数量也不符 n=2）
+    expect(
+      identifyCombo([
+        c('3'), c('3', 'H'), c('3', 'D'),
+        c('4'), c('4', 'H'), c('4', 'D'),
+        c('2'), c('2', 'H'), c('2', 'D'), c('2', 'S'),
+      ]),
+    ).toBeNull();
+    // 合法：333444 + 55（同点 2 张带牌）→ plane-single
+    const combo = identifyCombo([
+      c('3'), c('3', 'H'), c('3', 'D'),
+      c('4'), c('4', 'H'), c('4', 'D'),
+      c('5'), c('5', 'H'),
+    ]);
+    expect(combo?.kind).toBe('plane-single');
+    expect(combo?.mainValue).toBe(4);
+  });
+
+  it('全量消耗：非连续的三张组不构成飞机（最长段失败不回退，P3 收尾）', () => {
+    // 333 444 与 999 10 10 10 均为 n=2 飞机主体：提交 333444 + 999 10 10 10 → 12 张
+    // 最长段为 999-10-10-10？3 组三张 3,4 与 9,10,10——取完整验证：
+    // 手牌构造两组并列：333444（主点 4）与 999 10JQ？超出——用 333444555 99910JQ 简化：
+    // 333 444 555 与 999 10 10 10——提交 333444555 + 999 10 10 10 → 最长段 [9,10]（2 组）
+    // 与 [3,4,5]（3 组）不等长 → 取 [3,4,5] n=3 → 剩余 999 10 10 10 = 7 张 ≠ 3 → 非法
+    expect(
+      identifyCombo([
+        c('3'), c('3', 'H'), c('3', 'D'),
+        c('4'), c('4', 'H'), c('4', 'D'),
+        c('5'), c('5', 'H'), c('5', 'D'),
+        c('9'), c('9', 'H'), c('9', 'D'),
+        c('10'), c('10', 'H'), c('10', 'D'),
+      ]),
+    ).toBeNull();
+    // 并列同长：555666 与 777888 均 n=2，提交 555666 777888 → 最长段 [5,6,7,8]（4 组连续）
+    // n=4 → 剩余 0 → plane 主点 8（全量消耗成立）
+    const combo = identifyCombo([
+      c('5'), c('5', 'H'), c('5', 'D'),
+      c('6'), c('6', 'H'), c('6', 'D'),
+      c('7'), c('7', 'H'), c('7', 'D'),
+      c('8'), c('8', 'H'), c('8', 'D'),
+    ]);
+    expect(combo?.kind).toBe('plane');
+    expect(combo?.mainValue).toBe(8);
   });
 
   it('互斥：纯 4 张同点是炸弹', () => {
