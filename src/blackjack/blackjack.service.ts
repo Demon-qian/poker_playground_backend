@@ -4,7 +4,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { FINISHED_VIEW_CACHE_LIMIT, LruCache } from '../common/session-cache.js';
 import { GameRecordService } from '../game-record/index.js';
 import type { GameResult } from '../game-record/index.js';
 import { createShuffledDeck } from '../common/cards/deck.js';
@@ -31,10 +33,18 @@ import { judgeRound } from './rules/judge.js';
 export class BlackjackService {
   /** sessionId → 对局会话（结算成功后移除） */
   private readonly sessions = new Map<string, BlackjackSession>();
-  /** sessionId → 终局视图快照（结算落库成功后写入，供同名玩家幂等重放；随服务重启清空） */
-  private readonly finishedViews = new Map<string, { playerId: number; view: BlackjackStateView }>();
+  /** sessionId → 终局视图快照（结算落库成功后写入，供同名玩家幂等重放；LRU 上限淘汰，
+   *  淘汰后重放 404 与服务重启失效同口径；随服务重启清空） */
+  private readonly finishedViews: LruCache<string, { playerId: number; view: BlackjackStateView }>;
 
-  constructor(private readonly gameRecordService: GameRecordService) {}
+  constructor(
+    private readonly gameRecordService: GameRecordService,
+    /** LRU 上限（@Optional：DI 未提供时用默认；测试注入小值便于构造淘汰场景） */
+    @Optional()
+    private readonly finishedViewCacheLimit: number = FINISHED_VIEW_CACHE_LIMIT,
+  ) {
+    this.finishedViews = new LruCache(finishedViewCacheLimit);
+  }
 
   async startGame(playerId: number): Promise<BlackjackStateView> {
     const deck = createShuffledDeck();

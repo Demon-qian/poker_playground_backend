@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlackjackService } from '../src/blackjack/blackjack.service.js';
 import type { BlackjackAction } from '../src/blackjack/dto/blackjack.dto.js';
@@ -85,6 +85,29 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
 
     // 他人操作终局会话 → 403
     await expect(service.act(2, started.sessionId, 'hit')).rejects.toThrow(ForbiddenException);
+  });
+
+  it('重放缓存 LRU：超上限淘汰最久未使用，被淘汰会话重放 404、未淘汰仍幂等重放（P2）', async () => {
+    service = new BlackjackService({ recordRound } as unknown as GameRecordService, 2);
+    const decks = [
+      [c('10'), c('9', 'H'), c('3'), c('2', 'H'), c('3', 'D')],
+      [c('9'), c('8', 'H'), c('K'), c('2', 'H'), c('3', 'D')],
+      [c('5'), c('9', 'H'), c('10'), c('2', 'H'), c('3', 'D')],
+    ];
+    const sessionIds: string[] = [];
+    for (const deck of decks) {
+      setDeck(...deck);
+      const started = await service.startGame(1);
+      sessionIds.push(started.sessionId);
+      await service.act(1, started.sessionId, 'stand');
+    }
+    // 第 1 局（最久未使用）已被淘汰 → 重放 404（与服务重启失效同口径）
+    await expect(service.act(1, sessionIds[0], 'stand')).rejects.toThrow(NotFoundException);
+    // 第 2、3 局仍在缓存 → 幂等重放终局视图
+    const replay2 = await service.act(1, sessionIds[1], 'stand');
+    expect(replay2.status).toBe('finished');
+    const replay3 = await service.act(1, sessionIds[2], 'stand');
+    expect(replay3.status).toBe('finished');
   });
 
   it('落库失败恢复：会话回滚到 act 前，重试同一动作可完成终局（P1-4）', async () => {

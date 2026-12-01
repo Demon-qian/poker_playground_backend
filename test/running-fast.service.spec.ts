@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RunningFastService } from '../src/running-fast/running-fast.service.js';
 import type { Card } from '../src/common/cards/types.js';
@@ -149,6 +149,32 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
     expect(view.status).toBe('finished');
     expect(view.result).toBe('lose');
     expect(recordRound).toHaveBeenCalledTimes(2);
+  });
+
+  it('重放缓存 LRU：超上限淘汰最久未使用，被淘汰会话重放 404、未淘汰仍幂等重放（P2）', async () => {
+    service = new RunningFastService({ recordRound } as unknown as GameRecordService, 2);
+    const setups: Array<Parameters<typeof setHands>> = [
+      [[c('3')], [c('4', 'H')], [c('5', 'S')]],
+      [[c('6')], [c('7', 'H')], [c('8', 'S')]],
+      [[c('9')], [c('10', 'H')], [c('J', 'S')]],
+    ];
+    const sessionIds: string[] = [];
+    for (const [playerHand, bot1Hand, bot2Hand] of setups) {
+      setHands(playerHand, bot1Hand, bot2Hand);
+      const started = await service.startGame(1);
+      sessionIds.push(started.sessionId);
+      // 玩家出一张 → bot-1 压更大数据出完 → 终局 lose
+      await service.act(1, started.sessionId, { type: 'play', cards: playerHand });
+    }
+    // 第 1 局（最久未使用）已被淘汰 → 重放 404
+    await expect(
+      service.act(1, sessionIds[0], { type: 'pass' }),
+    ).rejects.toThrow(NotFoundException);
+    // 第 2、3 局仍在缓存 → 幂等重放终局视图
+    const replay2 = await service.act(1, sessionIds[1], { type: 'pass' });
+    expect(replay2.status).toBe('finished');
+    const replay3 = await service.act(1, sessionIds[2], { type: 'pass' });
+    expect(replay3.status).toBe('finished');
   });
 
   it('非法出牌错误粒度：压不起 / 牌型错误 / 手上没有这张牌分别返回不同文案（P1-5）', async () => {
