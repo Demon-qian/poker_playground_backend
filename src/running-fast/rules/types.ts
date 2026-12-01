@@ -33,27 +33,49 @@ export function rankValue(rank: Rank): number {
   return RANK_VALUES[rank];
 }
 
-/** 顺子上限：A（2 不参与顺子） */
+/** 顺子/连对/飞机等连续序列上限：A（2 不参与任何连续序列） */
 export const STRAIGHT_MAX_VALUE = RANK_VALUES.A;
 
 export const STRAIGHT_MIN_LENGTH = 5;
 
-export type ComboKind = 'single' | 'pair' | 'triple' | 'straight' | 'bomb';
+/** 连对最少对数（二期 P3） */
+export const PAIR_STRAIGHT_MIN_GROUPS = 3;
+
+/** 飞机最少三张组数（二期 P3） */
+export const PLANE_MIN_GROUPS = 2;
+
+export type ComboKind =
+  | 'single'
+  | 'pair'
+  | 'triple'
+  | 'straight'
+  | 'bomb'
+  | 'trio-single'
+  | 'trio-pair'
+  | 'pair-straight'
+  | 'plane'
+  | 'plane-single';
 
 export interface Combo {
   kind: ComboKind;
-  /** 主点权重：单张/对子/三张/炸弹为重复点权重，顺子为最大一张权重 */
+  /** 主点权重：单张/对子/三张/炸弹为重复点权重；顺子/连对为序列最大权重；
+   *  飞机系为三张序列最高权重；带牌点数不参与比较 */
   mainValue: number;
   cards: Card[];
 }
 
-/** 同主点时的牌型优先级（越小越先出） */
+/** 同主点时的牌型优先级（越小越先出；仅影响 bot 在非互压组合间的排序） */
 export const KIND_ORDER: Record<ComboKind, number> = {
   single: 1,
   pair: 2,
   triple: 3,
   straight: 4,
   bomb: 5,
+  'trio-single': 6,
+  'trio-pair': 7,
+  'pair-straight': 8,
+  plane: 9,
+  'plane-single': 10,
 };
 
 export type BotSeatId = 'bot-1' | 'bot-2';

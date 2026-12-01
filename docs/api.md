@@ -56,7 +56,7 @@
 
 - **动作**：`{ type: 'play', cards: [{ rank, suit }] }` 或 `{ type: 'pass' }`；合法性一律由服务端校验，非法出牌返回区分原因的 400 文案（2026-11-29 P1-5 整改）：「出牌不合法：牌型不符合规则…」（不成牌型）／「出牌不合法：手牌中没有这些牌」（出手里没有的牌或重复出同一张）／「出牌不合法：压不起上家的牌」（被压时压不起）；动作类型不合法 / 自由出牌权时过牌亦为 4xx
 - 同点数不同花色均可出（压制只看点数不看花色）；同一张牌不可重复提交
-- **状态视图**：`{ sessionId, status: 'player_turn' \| 'finished', playerHand, bots: [{ botId, remaining }], table: { seat, cards, kind } \| null, freeTurn, result, revealedHands }`
+- **状态视图**：`{ sessionId, status: 'player_turn' \| 'finished', playerHand, bots: [{ botId, remaining }], table: { seat, cards, kind } \| null, freeTurn, result, revealedHands }`——`kind` 牌型字面量共 **10 种**：`single` / `pair` / `triple` / `straight` / `bomb` / `trio-single`（三带一）/ `trio-pair`（三带二）/ `pair-straight`（连对）/ `plane`（飞机不带）/ `plane-single`（飞机带单）（二期 P3 扩展，细则见 docs/rules.md）
 - `freeTurn` 为 true 表示拥有自由出牌权（开局首手或其余两家已连续过牌），**必须出牌不能过**
 - 真人提交动作后，服务端立即推进两名电脑行动（贪心策略），响应直接回到真人回合或终局
 - 终局：第一个出完手牌者获胜，真人赢记 `win` 否则 `lose`；`revealedHands` 揭示两名电脑手牌

@@ -259,3 +259,202 @@ describe('checkLegalPlay 同点数不同花色与手牌归属（P0-2）', () => 
     expect(checkLegalPlay(hand, table, 'player', [c('3')]).ok).toBe(true);
   });
 });
+
+describe('legalMoves / enumerateCombos 二期扩展牌型（P3 枚举代表性规则）', () => {
+  it('三带一代表组合：带牌取点数最小的非主体单张', () => {
+    const hand = [c('3'), c('3', 'H'), c('3', 'D'), c('9'), c('5')];
+    const trioSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'trio-single');
+    expect(trioSingles).toHaveLength(1);
+    expect(trioSingles[0].cards.some((card) => card.rank === '5')).toBe(true);
+    expect(trioSingles[0].cards.some((card) => card.rank === '9')).toBe(false);
+  });
+
+  it('飞机带单代表组合：主体取最低连续序列，带牌按点数升序取前 n 张', () => {
+    const hand = [
+      c('3'), c('3', 'H'), c('3', 'D'),
+      c('4'), c('4', 'H'), c('4', 'D'),
+      c('5'), c('9'), c('K'),
+    ];
+    const planeSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'plane-single');
+    expect(planeSingles).toHaveLength(1);
+    const kickers = planeSingles[0].cards.slice(6);
+    expect(kickers.map((card) => card.rank).join(',')).toBe('5,9');
+  });
+
+  it('连对代表组合按窗口枚举', () => {
+    const hand = [
+      c('3'), c('3', 'H'), c('4'), c('4', 'H'),
+      c('5'), c('5', 'H'), c('6'), c('6', 'S'),
+    ];
+    const pairStraights = enumerateCombos(hand).filter((combo) => combo.kind === 'pair-straight');
+    expect(pairStraights).toHaveLength(3);
+  });
+});
+
+describe('botChoosePlay 二期扩展牌型（P3）', () => {
+  it('自由出牌权下唯一带牌为 2：枚举允许带出，但 bot 贪心不必使用（出最小单张）', () => {
+    const hand = [c('8'), c('8', 'H'), c('8', 'D'), c('2')];
+    const combos = legalMoves(hand, null, 'bot-1').combos;
+    // 枚举层：trio-single（888 带 2）作为合法组合存在（「允许带出」）
+    const trioSingle = combos.find((combo) => combo.kind === 'trio-single');
+    expect(trioSingle?.cards).toHaveLength(4);
+    // 贪心层：自由出牌权出主点最小的 single 8（2 是最大牌 mainValue 15，bot 不必使用 2 作带牌）
+    const play = botChoosePlay(hand, null, 'bot-1');
+    expect(play?.kind).toBe('single');
+    expect(play?.mainValue).toBe(8);
+  });
+
+  it('飞机带单形态可被 bot 选用（仅该形态可压时）', () => {
+    // 桌面：飞机带单 n=2（333 444 + 7 8，主点 4）；bot 手牌同组数更大（555 666，主点 6）
+    // 其他形态（pair/trio-single/plane 不带等）均互不压制 → plane-single 是唯一可压组合
+    const hand = [
+      c('5'), c('5', 'H'), c('5', 'D'),
+      c('6'), c('6', 'H'), c('6', 'D'),
+      c('2'), c('9'),
+    ];
+    const table: TablePlay = {
+      seat: 'player',
+      combo: comboOf([
+        c('3'), c('3', 'H'), c('3', 'D'),
+        c('4'), c('4', 'H'), c('4', 'D'),
+        c('7'), c('8'),
+      ]),
+    };
+    const play = botChoosePlay(hand, table, 'bot-1');
+    expect(play?.kind).toBe('plane-single');
+    expect(play?.mainValue).toBe(6);
+  });
+
+  it('不拆炸弹补带：缺带牌时该形态不可用，bot 出最小可压组合', () => {
+    // 手牌只有 4 张同点炸弹：trio-single 缺带牌不可用（枚举不产生）→
+    // bot 按首期贪心出「能压上家的最小普通牌型」single 9（不动用炸弹）
+    const hand = [c('9'), c('9', 'H'), c('9', 'D'), c('9', 'S')];
+    const table: TablePlay = { seat: 'player', combo: comboOf([c('6')]) };
+    const play = botChoosePlay(hand, table, 'bot-1');
+    expect(play?.kind).toBe('single');
+    expect(play?.mainValue).toBe(9);
+    // 枚举层：缺带牌的 trio-single 不产生（枚举代表性规则）
+    const combos = legalMoves(hand, null, 'bot-1').combos;
+    expect(combos.some((combo) => combo.kind === 'trio-single')).toBe(false);
+  });
+});
+
+describe('identifyCombo 二期扩展牌型（P3 定稿细则）', () => {
+  it('三带一：3 同点 + 1 异点；4 张同点仍优先判炸弹', () => {
+    const combo = identifyCombo([c('8'), c('8', 'H'), c('8', 'D'), c('5')]);
+    expect(combo?.kind).toBe('trio-single');
+    expect(combo?.mainValue).toBe(8);
+    expect(identifyCombo([c('8'), c('8', 'H'), c('8', 'D'), c('8', 'C')])?.kind).toBe('bomb');
+  });
+
+  it('三带二：3 同点 + 1 对（异点）', () => {
+    const combo = identifyCombo([c('9'), c('9', 'H'), c('9', 'D'), c('5'), c('5', 'S')]);
+    expect(combo?.kind).toBe('trio-pair');
+    expect(combo?.mainValue).toBe(9);
+  });
+
+  it('连对：≥3 对连续（每点恰好 2 张），2 不参与', () => {
+    const combo = identifyCombo([c('3'), c('3', 'H'), c('4'), c('4', 'H'), c('5'), c('5', 'S')]);
+    expect(combo?.kind).toBe('pair-straight');
+    expect(combo?.mainValue).toBe(5);
+    expect(identifyCombo([c('3'), c('3', 'H'), c('5'), c('5', 'H')])).toBeNull();
+    expect(
+      identifyCombo([c('2'), c('2', 'H'), c('3'), c('3', 'H'), c('4'), c('4', 'S')]),
+    ).toBeNull();
+    expect(
+      identifyCombo([c('3'), c('3', 'H'), c('6'), c('6', 'H'), c('9'), c('9', 'S')]),
+    ).toBeNull();
+  });
+
+  it('飞机不带：≥2 组连续三张，主点为序列最高', () => {
+    const combo = identifyCombo([
+      c('7'), c('7', 'H'), c('7', 'D'),
+      c('8'), c('8', 'H'), c('8', 'D'),
+    ]);
+    expect(combo?.kind).toBe('plane');
+    expect(combo?.mainValue).toBe(8);
+    const triple = identifyCombo([
+      c('7'), c('7', 'H'), c('7', 'D'),
+      c('8'), c('8', 'H'), c('8', 'D'),
+      c('9'), c('9', 'H'), c('9', 'D'),
+    ]);
+    expect(triple?.kind).toBe('plane');
+    expect(triple?.mainValue).toBe(9);
+    expect(
+      identifyCombo([c('7'), c('7', 'H'), c('7', 'D'), c('9'), c('9', 'H'), c('9', 'D')]),
+    ).toBeNull();
+  });
+
+  it('飞机带单：4n 张 = n 组连续三张 + n 张异点单牌', () => {
+    const combo = identifyCombo([
+      c('3'), c('3', 'H'), c('3', 'D'),
+      c('4'), c('4', 'H'), c('4', 'D'),
+      c('5'), c('6'),
+    ]);
+    expect(combo?.kind).toBe('plane-single');
+    expect(combo?.mainValue).toBe(4);
+  });
+
+  it('互斥：带牌与主体同点 → 整组判非法（不回退更短序列、不忽略剩余牌）', () => {
+    expect(
+      identifyCombo([
+        c('3'), c('3', 'H'), c('3', 'D'),
+        c('4'), c('4', 'H'), c('4', 'D'),
+        c('3', 'S'), c('5'),
+      ]),
+    ).toBeNull();
+  });
+
+  it('互斥：纯 4 张同点是炸弹', () => {
+    expect(identifyCombo([c('3'), c('3', 'H'), c('3', 'D'), c('3', 'S')])?.kind).toBe('bomb');
+  });
+});
+
+describe('canBeat 二期扩展牌型（P3）', () => {
+  it('三带一：同形态同张数比主体主点（带牌点数不参与比较）', () => {
+    const small = comboOf([c('3'), c('3', 'H'), c('3', 'D'), c('5')]);
+    const big = comboOf([c('8'), c('8', 'H'), c('8', 'D'), c('5', 'S')]);
+    expect(canBeat(small, big)).toBe(true);
+    expect(canBeat(big, small)).toBe(false);
+    // 同主点（都是 888）：带牌更大也不能压（主点相同互不压）
+    const sameMain = comboOf([c('8'), c('8', 'H'), c('8', 'D'), c('K')]);
+    expect(canBeat(big, sameMain)).toBe(false);
+    // 主体更大：带牌无论多小都能压
+    const biggerMain = comboOf([c('9'), c('9', 'H'), c('9', 'D'), c('3')]);
+    expect(canBeat(big, biggerMain)).toBe(true);
+  });
+
+  it('连对 / 飞机：同对数（组数）比主点，不同对数（组数）互不压制', () => {
+    const ps4 = comboOf([
+      c('3'), c('3', 'H'), c('4'), c('4', 'H'), c('5'), c('5', 'H'), c('6'), c('6', 'S'),
+    ]);
+    const ps3 = comboOf([c('3'), c('3', 'H'), c('4'), c('4', 'H'), c('5'), c('5', 'S')]);
+    expect(canBeat(ps3, ps4)).toBe(false);
+    const ps3Big = comboOf([c('4'), c('4', 'H'), c('5'), c('5', 'H'), c('6'), c('6', 'S')]);
+    expect(canBeat(ps3, ps3Big)).toBe(true);
+
+    const plane2 = comboOf([c('3'), c('3', 'H'), c('3', 'D'), c('4'), c('4', 'H'), c('4', 'D')]);
+    const plane3 = comboOf([
+      c('3'), c('3', 'H'), c('3', 'D'),
+      c('4'), c('4', 'H'), c('4', 'D'),
+      c('5'), c('5', 'H'), c('5', 'D'),
+    ]);
+    expect(canBeat(plane2, plane3)).toBe(false);
+    const plane2Big = comboOf([c('4'), c('4', 'H'), c('4', 'D'), c('5'), c('5', 'H'), c('5', 'D')]);
+    expect(canBeat(plane2, plane2Big)).toBe(true);
+  });
+
+  it('飞机不带与飞机带单互不压制（不同形态）；炸弹压一切', () => {
+    const plane = comboOf([c('3'), c('3', 'H'), c('3', 'D'), c('4'), c('4', 'H'), c('4', 'D')]);
+    const planeSingle = comboOf([
+      c('3'), c('3', 'H'), c('3', 'D'),
+      c('4'), c('4', 'H'), c('4', 'D'),
+      c('5'), c('6'),
+    ]);
+    expect(canBeat(plane, planeSingle)).toBe(false);
+    expect(canBeat(planeSingle, plane)).toBe(false);
+    const bomb = comboOf([c('9'), c('9', 'H'), c('9', 'D'), c('9', 'S')]);
+    expect(canBeat(plane, bomb)).toBe(true);
+    expect(canBeat(planeSingle, bomb)).toBe(true);
+  });
+});
