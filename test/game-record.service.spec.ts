@@ -5,7 +5,7 @@ import {
   type RecordRoundInput,
 } from '../src/game-record/game-record.service.js';
 import { GameRecordEntity } from '../src/game-record/game-record.entity.js';
-import type { RoundDetail, RoundDetailWriter } from '../src/game-record/round-detail-writer.js';
+import type { RoundDetailWriter } from '../src/game-record/round-detail-writer.js';
 
 function buildInput(overrides: Partial<RecordRoundInput> = {}): RecordRoundInput {
   return {
@@ -15,7 +15,7 @@ function buildInput(overrides: Partial<RecordRoundInput> = {}): RecordRoundInput
     result: 'win',
     startedAt: new Date('2026-11-18T00:00:00.000Z'),
     endedAt: new Date('2026-11-18T00:05:00.000Z'),
-    detail: { v: 1 } as RoundDetail,
+    detail: { v: 1 },
     ...overrides,
   };
 }

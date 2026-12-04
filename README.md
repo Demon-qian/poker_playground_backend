@@ -41,7 +41,7 @@ npm run start:dev   # 开发模式，http://localhost:3000/api
 
 ```bash
 npm run build       # 构建
-npm run lint        # oxlint 静态检查
+npm run lint        # ESLint 静态检查（typescript-eslint 类型感知）
 npm run test        # 单元测试（Vitest）
 npm run test:e2e    # E2E 测试（连独立测试库 poker_playground_test，
                     # 需本机 MySQL 可用；自动建库 + 跑迁移，测试后销毁，不影响开发库）

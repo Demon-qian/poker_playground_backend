@@ -66,7 +66,7 @@ MySQL 8
 - 测试：单元测试 Vitest（`npm run test`）；E2E 走 supertest + 独立测试库 `poker_playground_test`（`npm run test:e2e`，自动建库跑迁移、用例间清表、结束销毁，覆盖注册/登录/鉴权/两游戏全链路/并发幂等/唯一索引兜底）；测试共享辅助在 `test/helpers/`（`e2e-db.ts` 测试库管理、`cards.ts` 造牌辅助 `c(rank, suit)`）
 - 共享工具：`.env` 加载统一在 `src/database/env.ts` 的 `loadEnvFile()`（基于 dotenv，`override: false` 不覆盖已存在的环境变量；dotenv 已提升为显式依赖），`data-source.ts` 与 e2e 测试辅助共用，禁止各自复写；跑得快座位轮转 `nextSeat` 对非法座位显式抛错
 - 运维脚本：统计对账 `npm run stats:audit`（`src/database/audit-stats.ts`，game_record 聚合核对 player_game_stats，不一致退出码 1；启动打印目标库、支持 `--database=` 覆盖；建议低峰期执行，避免与并发结算同时运行读到中间态误报）
-- Lint 使用 oxlint（`npm run lint`）
+- Lint 使用 ESLint + typescript-eslint（类型感知，flat config `eslint.config.mjs`；`npm run lint`）
 - 独立 Git 仓库已初始化（`main` 分支，仓库级身份配置）
 
 ## 文档索引

@@ -7,7 +7,7 @@ import type { GameRecordService, RecordRoundInput } from '../src/game-record/gam
 import { c } from './helpers/cards.js';
 
 /** 注入固定手牌，跳过随机发牌 */
-const dealState = vi.hoisted(() => ({ hands: null as unknown }));
+const dealState = vi.hoisted(() => ({ hands: null }));
 vi.mock('../src/running-fast/rules/deal.js', () => ({
   dealHands: () => dealState.hands,
 }));
