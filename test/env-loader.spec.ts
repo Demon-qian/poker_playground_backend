@@ -1,31 +1,40 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadEnvFile } from '../src/database/env.js';
 
-// 「从 .env 加载」依赖仓库根目录存在 .env（CI 用环境变量注入、无 .env 文件），缺失时跳过该用例
-const envFileExists = existsSync(
-  fileURLToPath(new URL('../.env', import.meta.url)),
-);
-
 describe('loadEnvFile（.env 加载器）', () => {
   it('不覆盖已存在的环境变量', () => {
+    const original = process.env.DB_HOST;
     process.env.DB_HOST = 'preset-host';
     loadEnvFile();
     expect(process.env.DB_HOST).toBe('preset-host');
-    // 还原，避免影响其他用例（e2e 走独立进程，单测进程内保持环境干净）
-    process.env.DB_HOST = 'localhost';
+    // 还原为原值（可能原本不存在），避免污染同进程的后续用例
+    if (original === undefined) {
+      delete process.env.DB_HOST;
+    } else {
+      process.env.DB_HOST = original;
+    }
   });
 
-  it.skipIf(!envFileExists)('.env 中的键在未预设时会被加载', () => {
-    // 单测进程此前可能已加载 .env；先删除再触发加载，验证值来自 .env
-    // 不硬编码具体端口（.env 随环境演进：3306 共享实例 → 3307 专用实例），
-    // 加载器职责是「键存在且为字符串」，具体值由部署环境决定
+  it('指定路径的 .env 中的键在未预设时会被加载（临时文件，环境无关）', () => {
+    // 临时 .env 注入：CI（无仓库 .env、纯环境变量）与本地行为一致，均为真跑
+    const dir = mkdtempSync(join(tmpdir(), 'env-loader-'));
+    const envFile = join(dir, '.env');
+    writeFileSync(envFile, 'DB_PORT=3399\n');
     const original = process.env.DB_PORT;
     delete process.env.DB_PORT;
-    loadEnvFile();
-    expect(typeof process.env.DB_PORT).toBe('string');
-    expect(process.env.DB_PORT!.length).toBeGreaterThan(0);
-    process.env.DB_PORT = original;
+    try {
+      loadEnvFile(envFile);
+      expect(process.env.DB_PORT).toBe('3399');
+    } finally {
+      if (original === undefined) {
+        delete process.env.DB_PORT;
+      } else {
+        process.env.DB_PORT = original;
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

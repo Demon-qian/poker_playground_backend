@@ -7,6 +7,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,10 +25,10 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_pw"
           --health-interval=10s
           --health-timeout=5s
-          --health-retries=10
+          --health-retries=20
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: '3306'
@@ -47,6 +48,8 @@ jobs:
         run: npm ci
       - name: Lint（零警告基线）
         run: npm run lint
+      - name: Format check（Prettier 风格基线）
+        run: npm run format:check
       - name: Unit tests
         run: npm test
       - name: Build

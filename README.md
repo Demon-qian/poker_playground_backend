@@ -53,10 +53,18 @@ npm run stats:audit # 统计对账（game_record 聚合核对 player_game_stats�
 
 ## CI
 
-GitHub Actions（`.github/workflows/ci.yml`）：push main / PR 触发，Node 24，依次跑
-`npm ci → lint（--max-warnings 0）→ 单测 → build → e2e`。e2e 使用 GitHub 托管的 MySQL 8
-服务容器（root 全权限，自动建/销 `poker_playground_test`）；`JWT_SECRET` 为 CI 专用占位值，
-仅流水线内有效。本地提交前跑 `npm run lint && npm test` 可提前拦住大部分 CI 失败。
+GitHub Actions（`.github/workflows/ci.yml`）：push main / 目标为 main 的 PR 触发，Node 24，
+依次跑 `npm ci → lint（--max-warnings 0）→ format:check → 单测 → build → e2e`。e2e 使用
+GitHub 托管的 MySQL 8 服务容器（root 全权限，自动建/销 `poker_playground_test`）；
+`JWT_SECRET` 为 CI 专用占位值，仅流水线内有效。
+
+- 本地提交前建议跑全链：`npm run lint && npm test && npm run build && npm run test:e2e`
+  （本地无 MySQL 时至少 lint + test + build）。注意 CI 无 `.env` 文件、统一走环境变量注入，
+  与本地 `.env` 的环境差异可能暴露环境相关用例。
+- 涉及前后端契约（`docs/api.md`、牌型 kind 等）的改动，须在 frontend 仓库同步跑
+  lint + test 验证后再合并（两仓库 CI 目前互不联动）。
+- `stats:audit` 对账暂未入 CI（服务容器为空库、e2e 库测试后即销毁，需单独 job 承载），
+  仍在本地验收时执行。
 
 ## AI 协作约定
 
