@@ -44,8 +44,20 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
+      // 第三档 P2-1：src 零违规，直接开启（原豁免见 docs/lint-rules.md §第三档）
+      '@typescript-eslint/no-unsafe-argument': 'error',
       // 类型安全豁免（第三档过渡，见 docs/lint-rules.md §第三档）
       '@typescript-eslint/no-empty-object-type': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
+    },
+  },
+  {
+    // 测试文件：vi.fn() 等 mock 链路天然是 any，类型安全规则局部放宽（docs/lint-rules.md §第三档）
+    files: ['test/**'],
+    rules: {
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
