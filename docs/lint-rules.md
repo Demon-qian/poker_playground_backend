@@ -39,17 +39,11 @@
 | `@typescript-eslint/no-unused-vars` | 放宽为 `^_` 前缀豁免（装饰器元数据 / DI 场景） |
 | `@typescript-eslint/no-empty-object-type` off | `{}` 作为约束类型在泛型场景有用 |
 
-**类型安全豁免（第三档过渡，见 §第三档）**：
+**类型安全豁免（✅ 2026-12-06 第三档已完成放开，过渡子表退役）**：
 
-| 规则 | 过渡理由 |
-|---|---|
-| `@typescript-eslint/no-unsafe-argument` off | DTO 边界仍有 `any` 流入，先收窄类型再逐条放开 |
-| `@typescript-eslint/no-unsafe-assignment` off | 同上 |
-| `@typescript-eslint/no-unsafe-return` off | 同上 |
-| `@typescript-eslint/no-unsafe-member-access` off | 同上 |
-| `@typescript-eslint/no-unsafe-call` off | 同上（最大头，最后收） |
-
-（共 5 条 `no-unsafe-*`；连同 `no-explicit-any` 即六处类型安全敞口，逐条放开计划见 §第三档。）
+5 条 `no-unsafe-*` 已全量开启（见 §第三档）。残余放宽仅两处：
+`no-explicit-any` off（DTO 边界等场景仍需要）+ 测试 override 块（`files: ['test/**']` 内五条
+类型安全规则关闭，`vi.fn()` 等 mock 链路天然 any）。
 
 ## 5. 第一档（2026-12-06 开启）
 
@@ -73,25 +67,23 @@
   - **死防御清理**：e2e `app?.close()` 去掉多余可选链
 - 验收口径（后端）：`npm run lint` + `npm test` + `npm run build` + `npm run test:e2e` 全绿；涉及统计口径时加 `npm run stats:audit`。（本次为纯 lint 配置落地，e2e 未随批运行，下批规则变更时补跑。）
 
-## 7. 第三档（P2 规划，未实施）：逐步放开类型安全豁免
+## 7. 第三档（✅ 2026-12-06 完成）：类型安全豁免逐条放开
 
-当前类型安全敞口见 §4 过渡子表。按「扰动从小到大」逐条放开，**每条一个 commit**，src 先行、test 保持宽松：
+开工前摸底（`npx eslint . --rule '...' --no-cache` 临时评估，不改配置）：
+src 12 处 / test 86 处（`vi.fn()` 等 mock 链路噪音）。
 
-| 批次 | 规则 | 预期 |
+| 批次 | 规则 | src 违规处理 |
 |---|---|---|
-| P2-1 | `no-unsafe-argument` | 违规最少，先试水 |
-| P2-2 | `no-unsafe-return` | 收口 api/service 返回值 |
-| P2-3 | `no-unsafe-assignment` | 常伴随 `any` DTO，配合收窄类型 |
-| P2-4 | `no-unsafe-member-access` | 违规开始增多 |
-| P2-5 | `no-unsafe-call` | 最大头，最后收 |
+| P2-1 | `no-unsafe-argument` | src 0，直接开启；新建 `test/**` override 块 |
+| P2-2 | `no-unsafe-return` | src 0，直接开启 |
+| P2-3 | `no-unsafe-assignment` | **auth/db 边界类型收口**：新增 `AuthenticatedRequest` 共享类型（`getRequest<T>()` 泛型替代隐式 any，decorator/guard 共用）、`migrate status` 走 `query<T>` 泛型，4 处清零 |
+| P2-4 | `no-unsafe-member-access` | P2-3 收口顺带清零（6→0），配置提交 |
+| P2-5 | `no-unsafe-call` | 同上（2→0），配置提交 |
 
-实施要点：
-
-1. **开工前先量规模**（不改配置）：`npx eslint . --rule '@typescript-eslint/no-unsafe-argument: error' --no-cache`，单条 >30 处先收窄类型再开规则；
-2. **与 DTO 边界类型收口配对推进**：`no-explicit-any` off 的敞口不收，`no-unsafe-assignment` 必然卡住——每批放开前先清对应边界的 `any`；
-3. **测试放宽机制**：后端当前**无**测试 override 块，实施本档时在 `eslint.config.mjs` 新建 `files: ['test/**']` override，如需宽松在此局部放宽并记录理由，**不改全局**；前端已有 override 块，在其中新增 `rules` 段即可；
-4. 修类型而非加 `eslint-disable`（`reportUnusedDisableDirectives` 已兜底）；
-5. 每批验收：lint / test / build / test:e2e 全绿。
+- 测试放宽机制：`files: ['test/**']` override 内五条规则关闭，src 全程严格；未使用任何 eslint-disable
+- 与 DTO 收口配对的说明：本次 src 违规集中在 auth 请求对象与 CLI 查询结果，DTO 边界的
+  `no-explicit-any` off 保留；未来若 DTO 层继续收敛，可再评估开启 `no-explicit-any`
+- 验收：lint / test / build 全绿；e2e 由推送后的 CI（MySQL 8 服务容器）收口验证
 
 ## 8. 命令速查
 
