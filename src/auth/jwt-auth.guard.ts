@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import type { AuthenticatedRequest } from './current-user.decorator.js';
 
 /** 自研 JWT 守卫（不引入 passport）：校验 Bearer token 并挂载 req.user */
 @Injectable()
@@ -12,7 +13,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(private readonly jwtService: JwtService) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest();
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authorization: string = request.headers['authorization'] ?? '';
     const [scheme, token] = authorization.split(' ');
     if (scheme !== 'Bearer' || !token) {

@@ -17,12 +17,12 @@ async function main(): Promise<void> {
     } else if (command === 'revert') {
       await dataSource.undoLastMigration();
     } else if (command === 'status') {
-      const executed = await dataSource.query(
+      const executed = await dataSource.query<Array<{ name: string }>>(
         'SELECT name FROM migrations ORDER BY id',
       );
       console.info(
         executed.length > 0
-          ? `已执行迁移：${executed.map((r: { name: string }) => r.name).join(', ')}`
+          ? `已执行迁移：${executed.map((r) => r.name).join(', ')}`
           : '尚未执行任何迁移',
       );
     } else {
