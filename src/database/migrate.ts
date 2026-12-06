@@ -20,7 +20,7 @@ async function main(): Promise<void> {
       const executed = await dataSource.query(
         'SELECT name FROM migrations ORDER BY id',
       );
-      console.log(
+      console.info(
         executed.length > 0
           ? `已执行迁移：${executed.map((r: { name: string }) => r.name).join(', ')}`
           : '尚未执行任何迁移',

@@ -70,11 +70,11 @@ async function main(): Promise<void> {
     const mismatches = findMismatches(rows);
 
     if (rows.length === 0) {
-      console.log('对账通过：暂无对局记录与统计数据');
+      console.info('对账通过：暂无对局记录与统计数据');
       return;
     }
     if (mismatches.length === 0) {
-      console.log(
+      console.info(
         `对账通过：${rows.length} 组 (player, game) 的统计与记录聚合一致`,
       );
       return;
@@ -103,7 +103,7 @@ if (
   if (dbArg) {
     process.env.DB_DATABASE = dbArg.slice('--database='.length);
   }
-  console.log(`对账目标库：${process.env.DB_DATABASE ?? 'poker_playground'}`);
+  console.info(`对账目标库：${process.env.DB_DATABASE ?? 'poker_playground'}`);
   await main().catch((error: unknown) => {
     console.error(
       `对账脚本执行失败：${error instanceof Error ? error.message : String(error)}`,

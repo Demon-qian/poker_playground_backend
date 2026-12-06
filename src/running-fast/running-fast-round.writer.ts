@@ -23,7 +23,14 @@ export class RunningFastRoundWriter {
     gameRecordId: number,
     detail: RoundDetail,
   ): Promise<void> {
-    const round = detail as RunningFastRoundDetail;
+    // 快照来自数据库还原，类型层面的非空声明不保证运行时成立，校验按 wire 形状进行
+    const round = detail as Omit<
+      RunningFastRoundDetail,
+      'finalHand' | 'opponents'
+    > & {
+      finalHand?: RunningFastRoundDetail['finalHand'];
+      opponents?: RunningFastRoundDetail['opponents'];
+    };
     if (
       round.v !== 1 ||
       !Array.isArray(round.finalHand?.cards) ||

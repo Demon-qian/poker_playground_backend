@@ -102,8 +102,10 @@ export class BlackjackService {
     if (session.status !== 'player_turn') {
       throw new BadRequestException('对局已结束');
     }
-    if (action !== 'hit' && action !== 'stand') {
-      throw new BadRequestException(`无效的操作类型: ${String(action)}`);
+    // 入参静态类型是合法字面量联合，但运行时来自客户端请求，按 unknown 重新校验
+    const rawAction: unknown = action;
+    if (rawAction !== 'hit' && rawAction !== 'stand') {
+      throw new BadRequestException(`无效的操作类型: ${String(rawAction)}`);
     }
 
     // act 前快照：结算落库失败时恢复到此状态，客户端可重试同一动作

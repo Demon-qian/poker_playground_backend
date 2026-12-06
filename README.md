@@ -10,6 +10,7 @@
 | [docs/database.md](docs/database.md) | 数据库设计 |
 | [docs/api.md](docs/api.md) | REST API 契约（前后端交界，本仓库为权威方） |
 | [docs/rules.md](docs/rules.md) | 游戏规则细则（**单一事实源**，前端仓库引用此处） |
+| [docs/lint-rules.md](docs/lint-rules.md) | ESLint 规则基线与演进路线（规则治理单一事实源） |
 | [plans/](plans/) | 阶段计划 |
 
 ## 快速开始

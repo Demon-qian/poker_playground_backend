@@ -117,10 +117,10 @@ export class RunningFastService {
     if (session.turn !== 'player') {
       throw new BadRequestException('还未轮到你出牌');
     }
-    if (input?.type !== 'play' && input?.type !== 'pass') {
-      throw new BadRequestException(
-        `无效的动作类型: ${String((input as { type?: unknown })?.type)}`,
-      );
+    // 入参静态类型是合法字面量联合，但运行时来自客户端请求，按 wire 形状重新校验
+    const rawType = (input as { type?: unknown } | undefined)?.type;
+    if (rawType !== 'play' && rawType !== 'pass') {
+      throw new BadRequestException(`无效的动作类型: ${String(rawType)}`);
     }
 
     // act 前快照：任何一步失败（含结算落库失败）恢复到此状态，客户端可重试同一动作
@@ -174,7 +174,9 @@ export class RunningFastService {
     }
     const keys = new Set<string>();
     const cards: Card[] = [];
-    for (const item of input) {
+    for (const raw of input) {
+      // 数组元素运行时可能为 null/undefined，按可空形状校验
+      const item = raw as { rank: string; suit: string } | undefined;
       if (!item || !isRank(item.rank) || !isSuit(item.suit)) {
         throw new BadRequestException(`牌不合法: ${JSON.stringify(item)}`);
       }
