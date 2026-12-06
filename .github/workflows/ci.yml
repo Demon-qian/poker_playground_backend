@@ -1,0 +1,55 @@
+# CI：push main / PR 触发，Node 24，npm ci → lint（--max-warnings 0）→ 单测 → build → e2e
+# e2e 使用 GitHub 托管 MySQL 8 服务容器（root 全权限，自动 DROP/CREATE poker_playground_test）
+# JWT_SECRET 为 CI 专用占位值，仅流水线内有效，与生产无关
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_pw
+          MYSQL_DATABASE: poker_playground
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_USERNAME: root
+      DB_PASSWORD: ci_root_pw
+      DB_DATABASE: poker_playground
+      DB_SYNCHRONIZE: 'false'
+      JWT_SECRET: ci-only-placeholder-0123456789abcdef0123456789abcdef
+      JWT_EXPIRES_IN: 7d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint（零警告基线）
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: E2E（连 MySQL 服务容器，自动建/销测试库）
+        run: npm run test:e2e
