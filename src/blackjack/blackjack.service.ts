@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { FINISHED_VIEW_CACHE_LIMIT, LruCache } from '../common/session-cache.js';
+import {
+  FINISHED_VIEW_CACHE_LIMIT,
+  LruCache,
+} from '../common/session-cache.js';
 import { GameRecordService } from '../game-record/index.js';
 import type { GameResult } from '../game-record/index.js';
 import { createShuffledDeck } from '../common/cards/deck.js';
@@ -35,7 +38,10 @@ export class BlackjackService {
   private readonly sessions = new Map<string, BlackjackSession>();
   /** sessionId → 终局视图快照（结算落库成功后写入，供同名玩家幂等重放；LRU 上限淘汰，
    *  淘汰后重放 404 与服务重启失效同口径；随服务重启清空） */
-  private readonly finishedViews: LruCache<string, { playerId: number; view: BlackjackStateView }>;
+  private readonly finishedViews: LruCache<
+    string,
+    { playerId: number; view: BlackjackStateView }
+  >;
 
   constructor(
     private readonly gameRecordService: GameRecordService,
@@ -86,7 +92,9 @@ export class BlackjackService {
     }
     const session = this.sessions.get(sessionId);
     if (!session) {
-      throw new NotFoundException('对局不存在或已结束（服务重启后旧会话失效，请重新开局）');
+      throw new NotFoundException(
+        '对局不存在或已结束（服务重启后旧会话失效，请重新开局）',
+      );
     }
     if (session.playerId !== playerId) {
       throw new ForbiddenException('不能操作他人的对局');
@@ -105,7 +113,9 @@ export class BlackjackService {
       dealerHand: [...session.dealerHand],
     };
     try {
-      return action === 'hit' ? await this.hit(session, snapshot) : await this.stand(session, snapshot);
+      return action === 'hit'
+        ? await this.hit(session, snapshot)
+        : await this.stand(session, snapshot);
     } catch (e) {
       this.restoreSession(session, snapshot);
       throw e;
@@ -135,7 +145,10 @@ export class BlackjackService {
   }
 
   /** act 前会话快照（深拷贝 deck/hands，落库失败恢复用） */
-  private restoreSession(session: BlackjackSession, snapshot: SessionSnapshot): void {
+  private restoreSession(
+    session: BlackjackSession,
+    snapshot: SessionSnapshot,
+  ): void {
     session.deck = [...snapshot.deck];
     session.playerHand = [...snapshot.playerHand];
     session.dealerHand = [...snapshot.dealerHand];
@@ -170,7 +183,11 @@ export class BlackjackService {
     }
     this.finishedViews.set(session.sessionId, {
       playerId: session.playerId,
-      view: { ...view, playerHand: [...view.playerHand], dealerHand: [...view.dealerHand] },
+      view: {
+        ...view,
+        playerHand: [...view.playerHand],
+        dealerHand: [...view.dealerHand],
+      },
     });
     this.sessions.delete(session.sessionId);
     return view;

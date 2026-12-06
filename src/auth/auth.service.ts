@@ -1,4 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Not } from 'typeorm';
 import { randomBytes } from 'node:crypto';
 import { JwtService } from '@nestjs/jwt';
@@ -54,7 +60,9 @@ export class AuthService {
       throw new BadRequestException('昵称长度需在 1-50 个字符之间');
     }
 
-    const existing = await this.playersRepository.findOne({ where: { username } });
+    const existing = await this.playersRepository.findOne({
+      where: { username },
+    });
     if (existing) {
       throw new ConflictException('用户名已被占用');
     }
@@ -83,10 +91,17 @@ export class AuthService {
   }
 
   private buildAuthResult(player: PlayerEntity): AuthResult {
-    const access_token = this.jwtService.sign({ sub: player.id, username: player.username });
+    const access_token = this.jwtService.sign({
+      sub: player.id,
+      username: player.username,
+    });
     return {
       access_token,
-      player: { id: player.id, username: player.username, nickname: player.nickname },
+      player: {
+        id: player.id,
+        username: player.username,
+        nickname: player.nickname,
+      },
     };
   }
 
@@ -108,11 +123,16 @@ export class AuthService {
       {
         username: deletedUsername,
         nickname: '已注销用户',
-        passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), BCRYPT_ROUNDS),
+        passwordHash: await bcrypt.hash(
+          randomBytes(32).toString('hex'),
+          BCRYPT_ROUNDS,
+        ),
       },
     );
     if ((result.affected ?? 0) === 0) {
-      const player = await this.playersRepository.findOne({ where: { id: playerId } });
+      const player = await this.playersRepository.findOne({
+        where: { id: playerId },
+      });
       if (!player) {
         throw new NotFoundException('账号不存在');
       }

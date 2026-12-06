@@ -27,11 +27,17 @@ export class StatsService {
       win_count: row.winCount,
       lose_count: row.loseCount,
       draw_count: row.drawCount,
-      win_rate: row.totalGames === 0 ? 0 : Number((row.winCount / row.totalGames).toFixed(4)),
+      win_rate:
+        row.totalGames === 0
+          ? 0
+          : Number((row.winCount / row.totalGames).toFixed(4)),
     }));
   }
 
-  async getGameStats(playerId: number, gameType: string): Promise<GameStatsView> {
+  async getGameStats(
+    playerId: number,
+    gameType: string,
+  ): Promise<GameStatsView> {
     const rows = await this.getStats(playerId);
     const row = rows.find((r) => r.game_type === gameType);
     if (!row) {

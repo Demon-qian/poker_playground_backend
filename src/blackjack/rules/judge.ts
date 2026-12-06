@@ -9,7 +9,10 @@ export type BlackjackOutcome = 'win' | 'lose' | 'draw';
  * - 玩家爆牌直接输；庄家爆牌玩家赢（玩家未爆时）
  * - 其余按点数比较，相同为平局
  */
-export function judgeRound(playerHand: Card[], dealerHand: Card[]): BlackjackOutcome {
+export function judgeRound(
+  playerHand: Card[],
+  dealerHand: Card[],
+): BlackjackOutcome {
   const playerScore = calculateHandScore(playerHand);
   const dealerScore = calculateHandScore(dealerHand);
   const playerBlackjack = isBlackjack(playerHand);

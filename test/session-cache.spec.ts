@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FINISHED_VIEW_CACHE_LIMIT, LruCache } from '../src/common/session-cache.js';
+import {
+  FINISHED_VIEW_CACHE_LIMIT,
+  LruCache,
+} from '../src/common/session-cache.js';
 
 describe('LruCache（终局视图重放缓存，二期 P2）', () => {
   it('超上限时淘汰最久未使用的条目', () => {

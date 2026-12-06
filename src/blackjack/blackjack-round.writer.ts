@@ -17,9 +17,17 @@ export interface BlackjackRoundDetail extends RoundDetail {
 export class BlackjackRoundWriter {
   readonly gameType = 'blackjack';
 
-  async write(manager: EntityManager, gameRecordId: number, detail: RoundDetail): Promise<void> {
+  async write(
+    manager: EntityManager,
+    gameRecordId: number,
+    detail: RoundDetail,
+  ): Promise<void> {
     const round = detail as BlackjackRoundDetail;
-    if (round.v !== 1 || !Array.isArray(round.playerFinalHand?.cards) || !Array.isArray(round.dealerFinalHand?.cards)) {
+    if (
+      round.v !== 1 ||
+      !Array.isArray(round.playerFinalHand?.cards) ||
+      !Array.isArray(round.dealerFinalHand?.cards)
+    ) {
       throw new BadRequestException('21 点对局明细快照结构不合法');
     }
     await manager.save(BlackjackRoundEntity, {

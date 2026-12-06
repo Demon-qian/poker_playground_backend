@@ -18,7 +18,11 @@ export interface RunningFastRoundDetail extends RoundDetail {
 export class RunningFastRoundWriter {
   readonly gameType = 'running-fast';
 
-  async write(manager: EntityManager, gameRecordId: number, detail: RoundDetail): Promise<void> {
+  async write(
+    manager: EntityManager,
+    gameRecordId: number,
+    detail: RoundDetail,
+  ): Promise<void> {
     const round = detail as RunningFastRoundDetail;
     if (
       round.v !== 1 ||

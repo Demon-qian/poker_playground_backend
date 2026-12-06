@@ -7,7 +7,9 @@ import {
 import { GameRecordEntity } from '../src/game-record/game-record.entity.js';
 import type { RoundDetailWriter } from '../src/game-record/round-detail-writer.js';
 
-function buildInput(overrides: Partial<RecordRoundInput> = {}): RecordRoundInput {
+function buildInput(
+  overrides: Partial<RecordRoundInput> = {},
+): RecordRoundInput {
   return {
     sessionId: 'session-1',
     gameType: 'blackjack',
@@ -35,11 +37,15 @@ describe('GameRecordService.recordRound', () => {
     recordsRepository = { findOne: vi.fn() };
     manager = {
       findOne: vi.fn(async () => null),
-      save: vi.fn(async (_entity: unknown, data: Record<string, unknown>) => ({ ...data, id: 42 })),
+      save: vi.fn(async (_entity: unknown, data: Record<string, unknown>) => ({
+        ...data,
+        id: 42,
+      })),
       query: vi.fn(async () => undefined),
     };
-    transaction = vi.fn(async (callback: (m: EntityManager) => Promise<unknown>) =>
-      callback(manager as unknown as EntityManager),
+    transaction = vi.fn(
+      async (callback: (m: EntityManager) => Promise<unknown>) =>
+        callback(manager as unknown as EntityManager),
     );
     writer = { gameType: 'blackjack', write: vi.fn(async () => undefined) };
 
@@ -61,10 +67,16 @@ describe('GameRecordService.recordRound', () => {
     expect(writer.write.mock.calls[0]).toEqual([manager, 42, { v: 1 }]);
     // 统计两段式：INSERT IGNORE 建行 + UPDATE 增量
     expect(manager.query).toHaveBeenCalledTimes(2);
-    const [insertSql, insertParams] = manager.query.mock.calls[0] as [string, unknown[]];
+    const [insertSql, insertParams] = manager.query.mock.calls[0] as [
+      string,
+      unknown[],
+    ];
     expect(insertSql).toContain('INSERT IGNORE INTO player_game_stats');
     expect(insertParams).toEqual([1, 'blackjack']);
-    const [updateSql, updateParams] = manager.query.mock.calls[1] as [string, unknown[]];
+    const [updateSql, updateParams] = manager.query.mock.calls[1] as [
+      string,
+      unknown[],
+    ];
     expect(updateSql).toContain('UPDATE player_game_stats');
     expect(updateParams).toEqual([1, 1, 0, 0, 1, 'blackjack']);
   });

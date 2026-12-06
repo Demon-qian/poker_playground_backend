@@ -56,7 +56,9 @@ export function identifyCombo(cards: Card[]): Combo | null {
     return { kind: 'bomb', mainValue: RANK_VALUES[cards[0].rank], cards };
   }
 
-  const values = cards.map((card) => RANK_VALUES[card.rank]).sort((a, b) => a - b);
+  const values = cards
+    .map((card) => RANK_VALUES[card.rank])
+    .sort((a, b) => a - b);
 
   // 飞机带单 / 飞机不带（优先级 2，高于连对）：最长连续三张序列 + 剩余恰好满足带牌
   const plane = tryPlane(cards);
@@ -73,8 +75,12 @@ export function identifyCombo(cards: Card[]): Combo | null {
   // 三带二（优先级 4）：5 张 = 3 同点 + 2 同点（异点）
   if (cards.length === 5) {
     const groups = countByRank(cards);
-    const tripleRank = [...groups.entries()].find(([, count]) => count === TRIPLE_SIZE);
-    const pairRank = [...groups.entries()].find(([rank, count]) => count === PAIR_SIZE && rank !== tripleRank?.[0]);
+    const tripleRank = [...groups.entries()].find(
+      ([, count]) => count === TRIPLE_SIZE,
+    );
+    const pairRank = [...groups.entries()].find(
+      ([rank, count]) => count === PAIR_SIZE && rank !== tripleRank?.[0],
+    );
     if (tripleRank && pairRank) {
       return {
         kind: 'trio-pair',
@@ -87,7 +93,9 @@ export function identifyCombo(cards: Card[]): Combo | null {
   // 三带一（优先级 4）：4 张 = 3 同点 + 1 异点（4 张同点已在炸弹分支）
   if (cards.length === 4) {
     const groups = countByRank(cards);
-    const tripleRank = [...groups.entries()].find(([, count]) => count === TRIPLE_SIZE);
+    const tripleRank = [...groups.entries()].find(
+      ([, count]) => count === TRIPLE_SIZE,
+    );
     if (tripleRank) {
       return {
         kind: 'trio-single',
@@ -100,7 +108,9 @@ export function identifyCombo(cards: Card[]): Combo | null {
   }
 
   // 顺子（优先级 5）：≥5 张 distinct 连续 ≤A
-  const isDistinct = values.every((value, index) => index === 0 || values[index - 1] !== value);
+  const isDistinct = values.every(
+    (value, index) => index === 0 || values[index - 1] !== value,
+  );
   if (
     cards.length >= STRAIGHT_MIN_LENGTH &&
     isDistinct &&
@@ -134,7 +144,10 @@ function tryPlane(cards: Card[]): Combo | null {
   const counts = countByRank(cards);
   // 候选 rank：出现 ≥3 次，且在连续序列范围（≤A，2 不参与）
   const tripleRanks = [...counts.entries()]
-    .filter(([rank, count]) => count >= TRIPLE_SIZE && RANK_VALUES[rank] <= STRAIGHT_MAX_VALUE)
+    .filter(
+      ([rank, count]) =>
+        count >= TRIPLE_SIZE && RANK_VALUES[rank] <= STRAIGHT_MAX_VALUE,
+    )
     .map(([rank]) => RANK_VALUES[rank])
     .sort((a, b) => a - b);
   if (tripleRanks.length < PLANE_MIN_GROUPS) {
@@ -146,7 +159,8 @@ function tryPlane(cards: Card[]): Combo | null {
   let bestLength = 0;
   let start = 0;
   for (let i = 1; i <= tripleRanks.length; i++) {
-    const broken = i === tripleRanks.length || tripleRanks[i] - tripleRanks[i - 1] !== 1;
+    const broken =
+      i === tripleRanks.length || tripleRanks[i] - tripleRanks[i - 1] !== 1;
     if (broken) {
       const length = i - start;
       if (length > bestLength) {
@@ -166,7 +180,9 @@ function tryPlane(cards: Card[]): Combo | null {
   const mainCards: Card[] = [];
   for (const value of seqValues) {
     const rank = rankByValue(value, cards);
-    mainCards.push(...cards.filter((card) => card.rank === rank).slice(0, TRIPLE_SIZE));
+    mainCards.push(
+      ...cards.filter((card) => card.rank === rank).slice(0, TRIPLE_SIZE),
+    );
   }
   const remaining = cards.filter((card) => !mainCards.includes(card));
 
@@ -176,7 +192,9 @@ function tryPlane(cards: Card[]): Combo | null {
   }
   // 剩余恰好 n 张 → 飞机带单，带牌约束（定稿细则）：
   // ①带牌不得与主体同点；②带牌之间同点最多 2 张（任一点数 ≥3 张判非法，含 4 张）
-  const mainRankSet = new Set(seqValues.map((value) => rankByValue(value, cards)));
+  const mainRankSet = new Set(
+    seqValues.map((value) => rankByValue(value, cards)),
+  );
   const tripleCount = bestLength;
   const remainingCounts = countByRank(remaining);
   if (
@@ -212,14 +230,20 @@ function tryPairStraight(cards: Card[]): Combo | null {
   if (ranks.length !== counts.size) {
     return null; // 有非「恰好 2 张」的点 → 不是连对（全量消耗要求）
   }
-  const pairValues = ranks.map(([rank]) => RANK_VALUES[rank]).sort((a, b) => a - b);
+  const pairValues = ranks
+    .map(([rank]) => RANK_VALUES[rank])
+    .sort((a, b) => a - b);
   const groups = Math.floor(cards.length / PAIR_SIZE);
   if (
     groups >= PAIR_STRAIGHT_MIN_GROUPS &&
     pairValues.length === groups &&
     areConsecutiveDistinct(pairValues)
   ) {
-    return { kind: 'pair-straight', mainValue: pairValues[pairValues.length - 1], cards };
+    return {
+      kind: 'pair-straight',
+      mainValue: pairValues[pairValues.length - 1],
+      cards,
+    };
   }
   return null;
 }

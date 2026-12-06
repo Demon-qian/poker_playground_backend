@@ -1,7 +1,10 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
-import { GameRecordModule, RoundDetailWriterRegistry } from '../game-record/index.js';
+import {
+  GameRecordModule,
+  RoundDetailWriterRegistry,
+} from '../game-record/index.js';
 import { BlackjackRoundEntity } from './blackjack-round.entity.js';
 import { BlackjackRoundWriter } from './blackjack-round.writer.js';
 import { BlackjackController } from './blackjack.controller.js';
@@ -13,7 +16,11 @@ import { BlackjackService } from './blackjack.service.js';
  * - 依赖 AuthModule 提供登录鉴权，GameRecordModule 提供结算落库
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([BlackjackRoundEntity]), GameRecordModule, AuthModule],
+  imports: [
+    TypeOrmModule.forFeature([BlackjackRoundEntity]),
+    GameRecordModule,
+    AuthModule,
+  ],
   controllers: [BlackjackController],
   providers: [BlackjackRoundWriter, BlackjackService],
 })

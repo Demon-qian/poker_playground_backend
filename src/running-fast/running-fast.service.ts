@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { FINISHED_VIEW_CACHE_LIMIT, LruCache } from '../common/session-cache.js';
+import {
+  FINISHED_VIEW_CACHE_LIMIT,
+  LruCache,
+} from '../common/session-cache.js';
 import { GameRecordService } from '../game-record/index.js';
 import type { GameResult } from '../game-record/index.js';
 import { cardKey } from '../common/cards/card-key.js';
@@ -21,13 +24,20 @@ import { checkLegalPlay } from './rules/legal-moves.js';
 import type { IllegalPlayReason } from './rules/legal-moves.js';
 import { botChoosePlay } from './rules/strategy.js';
 import { RANK_VALUES, nextSeat } from './rules/types.js';
-import type { BotSeatId, Combo, GameAction, SeatId, TablePlay } from './rules/types.js';
+import type {
+  BotSeatId,
+  Combo,
+  GameAction,
+  SeatId,
+  TablePlay,
+} from './rules/types.js';
 
 const BOT_SEATS: BotSeatId[] = ['bot-1', 'bot-2'];
 
 /** 非法出牌原因 → 用户可读文案（错误粒度收口在应用层） */
 const ILLEGAL_PLAY_MESSAGE: Record<IllegalPlayReason, string> = {
-  'invalid-combo': '出牌不合法：牌型不符合规则（首期牌型：单张/对子/三张/顺子/炸弹）',
+  'invalid-combo':
+    '出牌不合法：牌型不符合规则（首期牌型：单张/对子/三张/顺子/炸弹）',
   'not-in-hand': '出牌不合法：手牌中没有这些牌',
   'cannot-beat': '出牌不合法：压不起上家的牌',
 };
@@ -49,7 +59,10 @@ export class RunningFastService {
   private readonly sessions = new Map<string, RunningFastSession>();
   /** sessionId → 终局视图快照（结算落库成功后写入，供同名玩家幂等重放；LRU 上限淘汰，
    *  淘汰后重放 404 与服务重启失效同口径；随服务重启清空） */
-  private readonly finishedViews: LruCache<string, { playerId: number; view: RunningFastStateView }>;
+  private readonly finishedViews: LruCache<
+    string,
+    { playerId: number; view: RunningFastStateView }
+  >;
 
   constructor(
     private readonly gameRecordService: GameRecordService,
@@ -91,7 +104,9 @@ export class RunningFastService {
     }
     const session = this.sessions.get(sessionId);
     if (!session) {
-      throw new NotFoundException('对局不存在或已结束（服务重启后旧会话失效，请重新开局）');
+      throw new NotFoundException(
+        '对局不存在或已结束（服务重启后旧会话失效，请重新开局）',
+      );
     }
     if (session.playerId !== playerId) {
       throw new ForbiddenException('不能操作他人的对局');
@@ -103,7 +118,9 @@ export class RunningFastService {
       throw new BadRequestException('还未轮到你出牌');
     }
     if (input?.type !== 'play' && input?.type !== 'pass') {
-      throw new BadRequestException(`无效的动作类型: ${String((input as { type?: unknown })?.type)}`);
+      throw new BadRequestException(
+        `无效的动作类型: ${String((input as { type?: unknown })?.type)}`,
+      );
     }
 
     // act 前快照：任何一步失败（含结算落库失败）恢复到此状态，客户端可重试同一动作
@@ -126,7 +143,10 @@ export class RunningFastService {
   }
 
   /** 解析并校验真人动作：出牌须为合法牌型且能压上家（自由出牌权时不允许过） */
-  private toAction(input: RunningFastActionInput, session: RunningFastSession): GameAction {
+  private toAction(
+    input: RunningFastActionInput,
+    session: RunningFastSession,
+  ): GameAction {
     if (input.type === 'pass') {
       if (!session.table || session.table.seat === 'player') {
         throw new BadRequestException('你拥有自由出牌权，必须出牌');
@@ -135,7 +155,12 @@ export class RunningFastService {
     }
 
     const cards = this.parseCards(input.cards);
-    const result = checkLegalPlay(session.hands.player, session.table, 'player', cards);
+    const result = checkLegalPlay(
+      session.hands.player,
+      session.table,
+      'player',
+      cards,
+    );
     if (!result.ok) {
       throw new BadRequestException(ILLEGAL_PLAY_MESSAGE[result.reason]);
     }
@@ -165,13 +190,19 @@ export class RunningFastService {
   }
 
   /** 应用一个动作：出牌则从该座位手牌移除并更新桌面，过牌则直接推进回合 */
-  private applyAction(session: RunningFastSession, seat: SeatId, action: GameAction): void {
+  private applyAction(
+    session: RunningFastSession,
+    seat: SeatId,
+    action: GameAction,
+  ): void {
     if (action.type === 'pass') {
       session.turn = nextSeat(session.turn);
       return;
     }
     const played = new Set(action.cards.map(cardKey));
-    session.hands[seat] = session.hands[seat].filter((card) => !played.has(cardKey(card)));
+    session.hands[seat] = session.hands[seat].filter(
+      (card) => !played.has(cardKey(card)),
+    );
     session.table = { seat, combo: identifyCombo(action.cards)! };
     session.turn = nextSeat(session.turn);
   }
@@ -180,7 +211,10 @@ export class RunningFastService {
    * bot 连续行动：每个 bot 依贪心策略出牌或过牌，直到重新轮到真人。
    * bot 出完手牌即获胜（真人败），对局立即结束。
    */
-  private async runBots(session: RunningFastSession, snapshot: SessionSnapshot): Promise<void> {
+  private async runBots(
+    session: RunningFastSession,
+    snapshot: SessionSnapshot,
+  ): Promise<void> {
     while (session.status === 'in_progress' && session.turn !== 'player') {
       const seat = session.turn;
       const play = botChoosePlay(session.hands[seat], session.table, seat);
@@ -225,7 +259,10 @@ export class RunningFastService {
       this.restoreSession(session, snapshot);
       throw e;
     }
-    this.finishedViews.set(session.sessionId, { playerId: session.playerId, view });
+    this.finishedViews.set(session.sessionId, {
+      playerId: session.playerId,
+      view,
+    });
     this.sessions.delete(session.sessionId);
     return view;
   }
@@ -240,7 +277,13 @@ export class RunningFastService {
       },
       turn: session.turn,
       table: session.table
-        ? { seat: session.table.seat, combo: { ...session.table.combo, cards: [...session.table.combo.cards] } }
+        ? {
+            seat: session.table.seat,
+            combo: {
+              ...session.table.combo,
+              cards: [...session.table.combo.cards],
+            },
+          }
         : null,
       status: session.status,
       result: session.result,
@@ -248,7 +291,10 @@ export class RunningFastService {
   }
 
   /** 恢复到快照状态（再次拷贝，避免与快照产生别名引用） */
-  private restoreSession(session: RunningFastSession, snapshot: SessionSnapshot): void {
+  private restoreSession(
+    session: RunningFastSession,
+    snapshot: SessionSnapshot,
+  ): void {
     session.hands = {
       player: [...snapshot.hands.player],
       'bot-1': [...snapshot.hands['bot-1']],
@@ -256,14 +302,23 @@ export class RunningFastService {
     };
     session.turn = snapshot.turn;
     session.table = snapshot.table
-      ? { seat: snapshot.table.seat, combo: { ...snapshot.table.combo, cards: [...snapshot.table.combo.cards] } }
+      ? {
+          seat: snapshot.table.seat,
+          combo: {
+            ...snapshot.table.combo,
+            cards: [...snapshot.table.combo.cards],
+          },
+        }
       : null;
     session.status = snapshot.status;
     session.result = snapshot.result;
   }
 
   /** 终局明细：真人剩余手牌 + 两名电脑的名次与剩余张数（冠军 rank 1，其余 rank 2） */
-  private toRoundDetail(session: RunningFastSession, winnerSeat: SeatId): RunningFastRoundDetail {
+  private toRoundDetail(
+    session: RunningFastSession,
+    winnerSeat: SeatId,
+  ): RunningFastRoundDetail {
     const opponents = BOT_SEATS.map((botId) => ({
       botId,
       rank: winnerSeat === botId ? 1 : 2,
@@ -297,7 +352,9 @@ export class RunningFastService {
           }
         : null,
       /** 轮到真人且桌上最后出牌者是真人（或开局首手）→ 自由出牌权，必须出牌 */
-      freeTurn: session.turn === 'player' && (!session.table || session.table.seat === 'player'),
+      freeTurn:
+        session.turn === 'player' &&
+        (!session.table || session.table.seat === 'player'),
       result: finished ? session.result : null,
       revealedHands: finished
         ? {

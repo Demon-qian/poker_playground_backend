@@ -1,8 +1,17 @@
-import { BadRequestException, ConflictException, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Repository } from 'typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthService, type LoginInput, type RegisterInput } from '../src/auth/auth.service.js';
+import {
+  AuthService,
+  type LoginInput,
+  type RegisterInput,
+} from '../src/auth/auth.service.js';
 import { PlayerEntity } from '../src/player/player.entity.js';
 
 describe('AuthService', () => {
@@ -19,7 +28,10 @@ describe('AuthService', () => {
   beforeEach(() => {
     playersRepository = {
       findOne: vi.fn(),
-      save: vi.fn(async (player: Partial<PlayerEntity>) => ({ ...player, id: 1 })),
+      save: vi.fn(async (player: Partial<PlayerEntity>) => ({
+        ...player,
+        id: 1,
+      })),
       create: vi.fn((data: Partial<PlayerEntity>) => data),
       createQueryBuilder: vi.fn(),
       update: vi.fn(async () => ({})),
@@ -34,7 +46,11 @@ describe('AuthService', () => {
   describe('register', () => {
     it('归一化用户名并返回 token', async () => {
       playersRepository.findOne.mockResolvedValue(null);
-      const input: RegisterInput = { username: '  alice ', password: 'secret123', nickname: '爱丽丝' };
+      const input: RegisterInput = {
+        username: '  alice ',
+        password: 'secret123',
+        nickname: '爱丽丝',
+      };
 
       const result = await service.register(input);
 
@@ -42,31 +58,51 @@ describe('AuthService', () => {
         expect.objectContaining({ username: 'alice', nickname: '爱丽丝' }),
       );
       expect(result.access_token).toBe('signed-token');
-      expect(result.player).toEqual({ id: 1, username: 'alice', nickname: '爱丽丝' });
+      expect(result.player).toEqual({
+        id: 1,
+        username: 'alice',
+        nickname: '爱丽丝',
+      });
       // 密码已哈希，不回传明文
-      expect((playersRepository.save.mock.calls[0] as unknown[])[0]).not.toHaveProperty('password');
+      expect(
+        (playersRepository.save.mock.calls[0] as unknown[])[0],
+      ).not.toHaveProperty('password');
     });
 
     it('用户名重复时抛 ConflictException', async () => {
       playersRepository.findOne.mockResolvedValue({ id: 9, username: 'alice' });
       await expect(
-        service.register({ username: 'alice', password: 'secret123', nickname: 'x' }),
+        service.register({
+          username: 'alice',
+          password: 'secret123',
+          nickname: 'x',
+        }),
       ).rejects.toThrow(ConflictException);
     });
 
     it('参数不合法时抛 BadRequestException', async () => {
       await expect(
-        service.register({ username: 'a', password: 'secret123', nickname: 'x' }),
+        service.register({
+          username: 'a',
+          password: 'secret123',
+          nickname: 'x',
+        }),
       ).rejects.toThrow(BadRequestException);
       await expect(
-        service.register({ username: 'alice', password: '12345', nickname: 'x' }),
+        service.register({
+          username: 'alice',
+          password: '12345',
+          nickname: 'x',
+        }),
       ).rejects.toThrow(BadRequestException);
     });
   });
 
   describe('login', () => {
     it('密码正确时返回 token', async () => {
-      const hash = await import('bcryptjs').then((bcrypt) => bcrypt.hash('secret123', 10));
+      const hash = await import('bcryptjs').then((bcrypt) =>
+        bcrypt.hash('secret123', 10),
+      );
       const queryBuilder = {
         addSelect: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
@@ -94,9 +130,9 @@ describe('AuthService', () => {
       };
       playersRepository.createQueryBuilder.mockReturnValue(queryBuilder);
 
-      await expect(service.login({ username: 'ghost', password: 'whatever' })).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(
+        service.login({ username: 'ghost', password: 'whatever' }),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 
@@ -104,13 +140,25 @@ describe('AuthService', () => {
     it('拒绝 deleted_ 前缀（大小写不敏感）', async () => {
       playersRepository.findOne.mockResolvedValue(null);
       await expect(
-        service.register({ username: 'deleted_5', password: 'secret123', nickname: 'x' }),
+        service.register({
+          username: 'deleted_5',
+          password: 'secret123',
+          nickname: 'x',
+        }),
       ).rejects.toThrow(ConflictException);
       await expect(
-        service.register({ username: 'DELETED_5', password: 'secret123', nickname: 'x' }),
+        service.register({
+          username: 'DELETED_5',
+          password: 'secret123',
+          nickname: 'x',
+        }),
       ).rejects.toThrow(ConflictException);
       await expect(
-        service.register({ username: 'Deleted_abc', password: 'secret123', nickname: 'x' }),
+        service.register({
+          username: 'Deleted_abc',
+          password: 'secret123',
+          nickname: 'x',
+        }),
       ).rejects.toThrow(ConflictException);
       expect(playersRepository.save).not.toHaveBeenCalled();
     });
@@ -153,15 +201,18 @@ describe('AuthService', () => {
     it('affected=0 且账号不存在：抛 NotFoundException', async () => {
       playersRepository.update.mockResolvedValue({ affected: 0 });
       playersRepository.findOne.mockResolvedValue(null);
-      await expect(service.deleteAccount(999)).rejects.toThrow(NotFoundException);
+      await expect(service.deleteAccount(999)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('注销后原密码登录 401（密码哈希已被随机密码替换）', async () => {
       // 注销：真实 bcrypt 生成随机新哈希
       playersRepository.update.mockResolvedValue({ affected: 1 });
       await service.deleteAccount(5);
-      const newHash = (playersRepository.update.mock.calls[0][1] as Record<string, string>)
-        .passwordHash;
+      const newHash = (
+        playersRepository.update.mock.calls[0][1] as Record<string, string>
+      ).passwordHash;
 
       // 原密码登录：查询返回匿名化后的玩家，compare(原密码, 新哈希) 必为 false
       const queryBuilder = {

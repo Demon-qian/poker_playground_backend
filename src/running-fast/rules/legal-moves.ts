@@ -33,26 +33,47 @@ export function enumerateCombos(hand: Card[]): Combo[] {
 
   for (const rank of sortedRanks) {
     const group = groups.get(rank)!;
-    combos.push({ kind: 'single', mainValue: RANK_VALUES[rank], cards: [group[0]] });
+    combos.push({
+      kind: 'single',
+      mainValue: RANK_VALUES[rank],
+      cards: [group[0]],
+    });
     if (group.length >= 2) {
-      combos.push({ kind: 'pair', mainValue: RANK_VALUES[rank], cards: group.slice(0, 2) });
+      combos.push({
+        kind: 'pair',
+        mainValue: RANK_VALUES[rank],
+        cards: group.slice(0, 2),
+      });
     }
     if (group.length >= 3) {
-      combos.push({ kind: 'triple', mainValue: RANK_VALUES[rank], cards: group.slice(0, 3) });
+      combos.push({
+        kind: 'triple',
+        mainValue: RANK_VALUES[rank],
+        cards: group.slice(0, 3),
+      });
     }
     if (group.length >= 4) {
-      combos.push({ kind: 'bomb', mainValue: RANK_VALUES[rank], cards: group.slice(0, 4) });
+      combos.push({
+        kind: 'bomb',
+        mainValue: RANK_VALUES[rank],
+        cards: group.slice(0, 4),
+      });
     }
   }
 
   // 连续序列可用的 rank（≤A，2 不参与）
-  const seqRanks = sortedRanks.filter((rank) => RANK_VALUES[rank] <= STRAIGHT_MAX_VALUE);
+  const seqRanks = sortedRanks.filter(
+    (rank) => RANK_VALUES[rank] <= STRAIGHT_MAX_VALUE,
+  );
 
   // 顺子：连续点数窗口内每点取一张代表牌，长度 ≥5 且不超过 A
   for (let start = 0; start < seqRanks.length; start++) {
     for (let end = start + STRAIGHT_MIN_LENGTH; end <= seqRanks.length; end++) {
       const window = seqRanks.slice(start, end);
-      if (RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !== window.length - 1) {
+      if (
+        RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !==
+        window.length - 1
+      ) {
         break;
       }
       combos.push({
@@ -64,11 +85,20 @@ export function enumerateCombos(hand: Card[]): Combo[] {
   }
 
   // 连对（二期 P3）：连续 ≥3 对窗口，每点取前 2 张代表牌
-  const pairRanks = seqRanks.filter((rank) => (groups.get(rank)?.length ?? 0) >= 2);
+  const pairRanks = seqRanks.filter(
+    (rank) => (groups.get(rank)?.length ?? 0) >= 2,
+  );
   for (let start = 0; start < pairRanks.length; start++) {
-    for (let end = start + PAIR_STRAIGHT_MIN_GROUPS; end <= pairRanks.length; end++) {
+    for (
+      let end = start + PAIR_STRAIGHT_MIN_GROUPS;
+      end <= pairRanks.length;
+      end++
+    ) {
       const window = pairRanks.slice(start, end);
-      if (RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !== window.length - 1) {
+      if (
+        RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !==
+        window.length - 1
+      ) {
         break;
       }
       combos.push({
@@ -80,11 +110,16 @@ export function enumerateCombos(hand: Card[]): Combo[] {
   }
 
   // 飞机不带（二期 P3）：连续 ≥2 组三张窗口，每点取前 3 张代表牌
-  const tripleRanks = seqRanks.filter((rank) => (groups.get(rank)?.length ?? 0) >= 3);
+  const tripleRanks = seqRanks.filter(
+    (rank) => (groups.get(rank)?.length ?? 0) >= 3,
+  );
   for (let start = 0; start < tripleRanks.length; start++) {
     for (let end = start + PLANE_MIN_GROUPS; end <= tripleRanks.length; end++) {
       const window = tripleRanks.slice(start, end);
-      if (RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !== window.length - 1) {
+      if (
+        RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !==
+        window.length - 1
+      ) {
         break;
       }
       combos.push({
@@ -136,7 +171,10 @@ export function enumerateCombos(hand: Card[]): Combo[] {
   for (let start = 0; start < tripleRanks.length; start++) {
     for (let end = start + PLANE_MIN_GROUPS; end <= tripleRanks.length; end++) {
       const window = tripleRanks.slice(start, end);
-      if (RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !== window.length - 1) {
+      if (
+        RANK_VALUES[window[window.length - 1]] - RANK_VALUES[window[0]] !==
+        window.length - 1
+      ) {
         break;
       }
       const windowSet = new Set(window);
@@ -153,7 +191,10 @@ export function enumerateCombos(hand: Card[]): Combo[] {
         combos.push({
           kind: 'plane-single',
           mainValue: RANK_VALUES[window[window.length - 1]],
-          cards: [...window.flatMap((rank) => groups.get(rank)!.slice(0, 3)), ...kickers],
+          cards: [
+            ...window.flatMap((rank) => groups.get(rank)!.slice(0, 3)),
+            ...kickers,
+          ],
         });
       }
     }
@@ -167,10 +208,16 @@ export function enumerateCombos(hand: Card[]): Combo[] {
  * - 自由出牌权（桌面无牌或最后出牌者是自己）→ 可出任意牌型，不能过
  * - 否则 → 只能出能压上家的牌型，或过牌
  */
-export function legalMoves(hand: Card[], table: TablePlay | null, seat: SeatId): LegalMoves {
+export function legalMoves(
+  hand: Card[],
+  table: TablePlay | null,
+  seat: SeatId,
+): LegalMoves {
   const isFree = !table || table.seat === seat;
   const all = enumerateCombos(hand);
-  const combos = isFree ? all : all.filter((combo) => canBeat(table.combo, combo));
+  const combos = isFree
+    ? all
+    : all.filter((combo) => canBeat(table.combo, combo));
   return { isFree, combos, canPass: !isFree };
 }
 
@@ -184,8 +231,7 @@ export function legalMoves(hand: Card[], table: TablePlay | null, seat: SeatId):
 export type IllegalPlayReason = 'invalid-combo' | 'not-in-hand' | 'cannot-beat';
 
 export type LegalPlayResult =
-  | { ok: true; combo: Combo }
-  | { ok: false; reason: IllegalPlayReason };
+  { ok: true; combo: Combo } | { ok: false; reason: IllegalPlayReason };
 
 export function checkLegalPlay(
   hand: Card[],

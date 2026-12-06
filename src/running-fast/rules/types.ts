@@ -27,7 +27,21 @@ export const RANK_VALUES: Record<Rank, number> = {
 };
 
 /** 权重反查点数（发牌排序用） */
-export const VALUE_RANKS: Rank[] = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
+export const VALUE_RANKS: Rank[] = [
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  '10',
+  'J',
+  'Q',
+  'K',
+  'A',
+  '2',
+];
 
 export function rankValue(rank: Rank): number {
   return RANK_VALUES[rank];
@@ -97,6 +111,4 @@ export interface TablePlay {
   combo: Combo;
 }
 
-export type GameAction =
-  | { type: 'play'; cards: Card[] }
-  | { type: 'pass' };
+export type GameAction = { type: 'play'; cards: Card[] } | { type: 'pass' };

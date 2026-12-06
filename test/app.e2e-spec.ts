@@ -27,7 +27,9 @@ let userSeq = 0;
 
 beforeAll(async () => {
   await prepareTestDatabase();
-  const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleFixture = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   app = moduleFixture.createNestApplication();
   // 与 main.ts 保持一致（supertest 不经过 listen，前缀需手动设置）
   app.setGlobalPrefix('api');
@@ -48,7 +50,11 @@ async function registerUser(username?: string): Promise<AuthResult> {
   const name = username ?? `e2e_user_${Date.now()}_${userSeq}`;
   const res = await request(app.getHttpServer())
     .post('/api/auth/register')
-    .send({ username: name, password: 'password123', nickname: `玩家${userSeq}` });
+    .send({
+      username: name,
+      password: 'password123',
+      nickname: `玩家${userSeq}`,
+    });
   expect(res.status).toBe(201);
   return res.body as AuthResult;
 }
@@ -66,12 +72,20 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       expect(auth.access_token).toBeTruthy();
       expect(auth.player.username).toMatch(/^e2e_user_/);
       // 返回键集合白名单断言（杜绝 password_hash 等敏感字段泄漏）
-      expect(Object.keys(auth.player).sort()).toEqual(['id', 'nickname', 'username']);
+      expect(Object.keys(auth.player).sort()).toEqual([
+        'id',
+        'nickname',
+        'username',
+      ]);
 
       // 重复注册（用户名唯一）
       const dup = await request(app.getHttpServer())
         .post('/api/auth/register')
-        .send({ username: auth.player.username, password: 'password123', nickname: 'x' });
+        .send({
+          username: auth.player.username,
+          password: 'password123',
+          nickname: 'x',
+        });
       expect(dup.status).toBe(409);
 
       // 短密码
@@ -83,7 +97,11 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       // 用户名大小写不敏感（ci 排序规则）：换大小写注册同一名字仍 409
       const ci = await request(app.getHttpServer())
         .post('/api/auth/register')
-        .send({ username: auth.player.username.toUpperCase(), password: 'password123', nickname: 'x' });
+        .send({
+          username: auth.player.username.toUpperCase(),
+          password: 'password123',
+          nickname: 'x',
+        });
       expect(ci.status).toBe(409);
     });
 
@@ -131,7 +149,9 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
 
     it('开局 → 非法操作 400 → stand 终局 → 落库与统计一致', async () => {
       const auth = await registerUser();
-      const { sessionId, attempts } = await startPlayableBlackjack(auth.access_token);
+      const { sessionId, attempts } = await startPlayableBlackjack(
+        auth.access_token,
+      );
 
       // 非法动作类型 400，会话不受影响
       const bogus = await request(app.getHttpServer())
@@ -317,10 +337,17 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       sessionId: string;
       status: 'player_turn' | 'finished';
       playerHand: Array<{ rank: string; suit: string }>;
-      table: { seat: string; cards: Array<{ rank: string; suit: string }>; kind: string } | null;
+      table: {
+        seat: string;
+        cards: Array<{ rank: string; suit: string }>;
+        kind: string;
+      } | null;
       freeTurn: boolean;
       result: string | null;
-      revealedHands: Record<string, Array<{ rank: string; suit: string }>> | null;
+      revealedHands: Record<
+        string,
+        Array<{ rank: string; suit: string }>
+      > | null;
     }
 
     async function rfAct(token: string, sessionId: string, body: object) {
@@ -343,7 +370,9 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       expect(view.table).toBeNull();
 
       // 自由出牌权时过牌 400
-      const illegalPass = await rfAct(auth.access_token, view.sessionId, { type: 'pass' });
+      const illegalPass = await rfAct(auth.access_token, view.sessionId, {
+        type: 'pass',
+      });
       expect(illegalPass.status).toBe(400);
 
       // 出手里没有的牌 400
@@ -367,15 +396,22 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
           for (const tableCard of tableCards) {
             expect(isRank(tableCard.rank)).toBe(true);
           }
-          const tableMax = Math.max(...tableCards.map((c) => RANK_VALUES[c.rank]));
+          const tableMax = Math.max(
+            ...tableCards.map((c) => RANK_VALUES[c.rank]),
+          );
           const card = view.playerHand.find(
             (c) => isRank(c.rank) && RANK_VALUES[c.rank] > tableMax,
           );
           res = card
-            ? await rfAct(auth.access_token, view.sessionId, { type: 'play', cards: [card] })
+            ? await rfAct(auth.access_token, view.sessionId, {
+                type: 'play',
+                cards: [card],
+              })
             : await rfAct(auth.access_token, view.sessionId, { type: 'pass' });
           if (res.status === 400) {
-            res = await rfAct(auth.access_token, view.sessionId, { type: 'pass' });
+            res = await rfAct(auth.access_token, view.sessionId, {
+              type: 'pass',
+            });
           }
         }
         expect(res.status).toBe(201);
@@ -386,9 +422,10 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
       expect(view.revealedHands).not.toBeNull();
 
       // 落库：1 条记录 + 明细 + 统计一致
-      const detailRows = await queryTestDb<{ game_record_id: number; final_hand: string }>(
-        'SELECT game_record_id, final_hand FROM running_fast_round',
-      );
+      const detailRows = await queryTestDb<{
+        game_record_id: number;
+        final_hand: string;
+      }>('SELECT game_record_id, final_hand FROM running_fast_round');
       expect(detailRows).toHaveLength(1);
       const records = await request(app.getHttpServer())
         .get('/api/game-records?game_type=running-fast')
@@ -470,7 +507,11 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
     it('注册拒绝 deleted_ 保留前缀（大小写不敏感）', async () => {
       const res = await request(app.getHttpServer())
         .post('/api/auth/register')
-        .send({ username: 'DELETED_999', password: 'password123', nickname: 'x' });
+        .send({
+          username: 'DELETED_999',
+          password: 'password123',
+          nickname: 'x',
+        });
       expect(res.status).toBe(409);
     });
   });

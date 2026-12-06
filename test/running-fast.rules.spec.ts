@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { dealHands } from '../src/running-fast/rules/deal.js';
 import { identifyCombo } from '../src/running-fast/rules/combo.js';
 import { canBeat } from '../src/running-fast/rules/compare.js';
-import { checkLegalPlay, enumerateCombos, legalMoves } from '../src/running-fast/rules/legal-moves.js';
+import {
+  checkLegalPlay,
+  enumerateCombos,
+  legalMoves,
+} from '../src/running-fast/rules/legal-moves.js';
 import { botChoosePlay } from '../src/running-fast/rules/strategy.js';
 import { nextSeat } from '../src/running-fast/rules/types.js';
 import type { Combo, TablePlay } from '../src/running-fast/rules/types.js';
@@ -36,7 +40,12 @@ describe('dealHands', () => {
     expect(hands['bot-1']).toHaveLength(16);
     expect(hands['bot-2']).toHaveLength(16);
     expect(discarded).toHaveLength(4);
-    const all = [...hands.player, ...hands['bot-1'], ...hands['bot-2'], ...discarded];
+    const all = [
+      ...hands.player,
+      ...hands['bot-1'],
+      ...hands['bot-2'],
+      ...discarded,
+    ];
     const keys = new Set(all.map((card) => `${card.rank}-${card.suit}`));
     expect(keys.size).toBe(52);
   });
@@ -45,8 +54,24 @@ describe('dealHands', () => {
     const { hands } = dealHands();
     for (const hand of Object.values(hands)) {
       const values = hand.map((card) => card.rank);
-      const order = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A', '2'];
-      const sorted = [...values].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const order = [
+        '3',
+        '4',
+        '5',
+        '6',
+        '7',
+        '8',
+        '9',
+        '10',
+        'J',
+        'Q',
+        'K',
+        'A',
+        '2',
+      ];
+      const sorted = [...values].sort(
+        (a, b) => order.indexOf(a) - order.indexOf(b),
+      );
       expect(values).toEqual(sorted);
     }
   });
@@ -56,18 +81,34 @@ describe('identifyCombo', () => {
   it('识别单张、对子、三张、炸弹', () => {
     expect(identifyCombo([c('8')])?.kind).toBe('single');
     expect(identifyCombo([c('8'), c('8', 'H')])?.kind).toBe('pair');
-    expect(identifyCombo([c('8'), c('8', 'H'), c('8', 'D')])?.kind).toBe('triple');
-    expect(identifyCombo([c('8'), c('8', 'H'), c('8', 'D'), c('8', 'C')])?.kind).toBe('bomb');
+    expect(identifyCombo([c('8'), c('8', 'H'), c('8', 'D')])?.kind).toBe(
+      'triple',
+    );
+    expect(
+      identifyCombo([c('8'), c('8', 'H'), c('8', 'D'), c('8', 'C')])?.kind,
+    ).toBe('bomb');
   });
 
   it('识别顺子并按最大一张比主点', () => {
-    const combo = identifyCombo([c('3'), c('4', 'H'), c('5', 'D'), c('6'), c('7')]);
+    const combo = identifyCombo([
+      c('3'),
+      c('4', 'H'),
+      c('5', 'D'),
+      c('6'),
+      c('7'),
+    ]);
     expect(combo?.kind).toBe('straight');
     expect(combo?.mainValue).toBe(7);
   });
 
   it('10JQKA 是合法顺子，A 是顺子最大点', () => {
-    const combo = identifyCombo([c('10'), c('J', 'H'), c('Q'), c('K', 'D'), c('A')]);
+    const combo = identifyCombo([
+      c('10'),
+      c('J', 'H'),
+      c('Q'),
+      c('K', 'D'),
+      c('A'),
+    ]);
     expect(combo?.kind).toBe('straight');
     expect(combo?.mainValue).toBe(14);
   });
@@ -135,11 +176,16 @@ describe('legalMoves', () => {
 
   it('被压时只返回能压上家的组合，且允许过牌', () => {
     const hand = [c('3'), c('5'), c('5', 'H'), c('9')];
-    const table: TablePlay = { seat: 'bot-1', combo: comboOf([c('4'), c('4', 'H')]) };
+    const table: TablePlay = {
+      seat: 'bot-1',
+      combo: comboOf([c('4'), c('4', 'H')]),
+    };
     const moves = legalMoves(hand, table, 'player');
     expect(moves.isFree).toBe(false);
     expect(moves.canPass).toBe(true);
-    expect(moves.combos.every((combo) => canBeat(table.combo, combo))).toBe(true);
+    expect(moves.combos.every((combo) => canBeat(table.combo, combo))).toBe(
+      true,
+    );
   });
 
   it('上家是自己时拥有自由出牌权', () => {
@@ -150,7 +196,9 @@ describe('legalMoves', () => {
 
   it('enumerateCombos 枚举顺子窗口（含更长顺子）', () => {
     const hand = [c('3'), c('4', 'H'), c('5', 'D'), c('6'), c('7'), c('8')];
-    const straights = enumerateCombos(hand).filter((combo) => combo.kind === 'straight');
+    const straights = enumerateCombos(hand).filter(
+      (combo) => combo.kind === 'straight',
+    );
     // 3-7、4-8、3-8 三条顺子
     expect(straights).toHaveLength(3);
   });
@@ -165,7 +213,9 @@ describe('checkLegalPlay', () => {
       combo: expect.objectContaining({ kind: 'single' }),
     });
     // 对子不能压单张（不同牌型）
-    expect(checkLegalPlay(hand, table, 'player', [c('5'), c('5', 'H')])).toEqual({
+    expect(
+      checkLegalPlay(hand, table, 'player', [c('5'), c('5', 'H')]),
+    ).toEqual({
       ok: false,
       reason: 'cannot-beat',
     });
@@ -195,7 +245,15 @@ describe('checkLegalPlay', () => {
 
 describe('botChoosePlay', () => {
   it('自由出牌权时出主点最小的普通牌型', () => {
-    const hand = [c('3'), c('5'), c('5', 'H'), c('7'), c('8', 'H'), c('9', 'D'), c('10')];
+    const hand = [
+      c('3'),
+      c('5'),
+      c('5', 'H'),
+      c('7'),
+      c('8', 'H'),
+      c('9', 'D'),
+      c('10'),
+    ];
     const play = botChoosePlay(hand, null, 'bot-1');
     expect(play?.kind).toBe('single');
     expect(play?.mainValue).toBe(3);
@@ -210,10 +268,16 @@ describe('botChoosePlay', () => {
   });
 
   it('普通牌型压不起时用炸弹，完全压不起则过', () => {
-    expect(botChoosePlay([c('4'), c('4', 'H'), c('4', 'D'), c('4', 'C')], {
-      seat: 'player',
-      combo: comboOf([c('2'), c('2', 'H')]),
-    }, 'bot-1')?.kind).toBe('bomb');
+    expect(
+      botChoosePlay(
+        [c('4'), c('4', 'H'), c('4', 'D'), c('4', 'C')],
+        {
+          seat: 'player',
+          combo: comboOf([c('2'), c('2', 'H')]),
+        },
+        'bot-1',
+      )?.kind,
+    ).toBe('bomb');
     const hand = [c('3')];
     const table: TablePlay = { seat: 'player', combo: comboOf([c('K')]) };
     expect(botChoosePlay(hand, table, 'bot-2')).toBeNull();
@@ -230,10 +294,22 @@ describe('checkLegalPlay 同点数不同花色与手牌归属（P0-2）', () => 
   });
 
   it('顺子不限定花色，只按主点比大小', () => {
-    const hand = [c('4', 'H'), c('5', 'D'), c('6', 'S'), c('7', 'C'), c('8', 'H')];
+    const hand = [
+      c('4', 'H'),
+      c('5', 'D'),
+      c('6', 'S'),
+      c('7', 'C'),
+      c('8', 'H'),
+    ];
     const table: TablePlay = {
       seat: 'bot-1',
-      combo: comboOf([c('3', 'S'), c('4', 'S'), c('5', 'S'), c('6', 'S'), c('7', 'S')]),
+      combo: comboOf([
+        c('3', 'S'),
+        c('4', 'S'),
+        c('5', 'S'),
+        c('6', 'S'),
+        c('7', 'S'),
+      ]),
     };
     const result = checkLegalPlay(hand, table, 'player', hand);
     expect(result.ok && result.combo.kind).toBe('straight');
@@ -247,7 +323,9 @@ describe('checkLegalPlay 同点数不同花色与手牌归属（P0-2）', () => 
       reason: 'not-in-hand',
     });
     // 同一张牌出两次（服务层另有重复校验）
-    expect(checkLegalPlay(hand, null, 'player', [c('8', 'S'), c('8', 'S')])).toEqual({
+    expect(
+      checkLegalPlay(hand, null, 'player', [c('8', 'S'), c('8', 'S')]),
+    ).toEqual({
       ok: false,
       reason: 'not-in-hand',
     });
@@ -263,7 +341,9 @@ describe('checkLegalPlay 同点数不同花色与手牌归属（P0-2）', () => 
 describe('legalMoves / enumerateCombos 二期扩展牌型（P3 枚举代表性规则）', () => {
   it('三带一代表组合：带牌取点数最小的非主体单张', () => {
     const hand = [c('3'), c('3', 'H'), c('3', 'D'), c('9'), c('5')];
-    const trioSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'trio-single');
+    const trioSingles = enumerateCombos(hand).filter(
+      (combo) => combo.kind === 'trio-single',
+    );
     expect(trioSingles).toHaveLength(1);
     expect(trioSingles[0].cards.some((card) => card.rank === '5')).toBe(true);
     expect(trioSingles[0].cards.some((card) => card.rank === '9')).toBe(false);
@@ -271,11 +351,19 @@ describe('legalMoves / enumerateCombos 二期扩展牌型（P3 枚举代表性�
 
   it('飞机带单代表组合：主体取最低连续序列，带牌按点数升序取前 n 张（允许同点 2 张）', () => {
     const hand = [
-      c('3'), c('3', 'H'), c('3', 'D'),
-      c('4'), c('4', 'H'), c('4', 'D'),
-      c('5'), c('9'), c('K'),
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+      c('5'),
+      c('9'),
+      c('K'),
     ];
-    const planeSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'plane-single');
+    const planeSingles = enumerateCombos(hand).filter(
+      (combo) => combo.kind === 'plane-single',
+    );
     expect(planeSingles).toHaveLength(1);
     const kickers = planeSingles[0].cards.slice(6);
     expect(kickers.map((card) => card.rank).join(',')).toBe('5,9');
@@ -283,11 +371,19 @@ describe('legalMoves / enumerateCombos 二期扩展牌型（P3 枚举代表性�
 
   it('飞机带单代表组合：候选同点 2 张按牌展平取前 n 张（333444 + 55 + 9 → 带牌 5,5）', () => {
     const hand = [
-      c('3'), c('3', 'H'), c('3', 'D'),
-      c('4'), c('4', 'H'), c('4', 'D'),
-      c('5'), c('5', 'H'), c('9'),
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+      c('5'),
+      c('5', 'H'),
+      c('9'),
     ];
-    const planeSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'plane-single');
+    const planeSingles = enumerateCombos(hand).filter(
+      (combo) => combo.kind === 'plane-single',
+    );
     expect(planeSingles).toHaveLength(1);
     const kickers = planeSingles[0].cards.slice(6);
     expect(kickers.map((card) => card.rank).join(',')).toBe('5,5');
@@ -296,19 +392,35 @@ describe('legalMoves / enumerateCombos 二期扩展牌型（P3 枚举代表性�
   it('三带一代表组合：带牌候选排除构成炸弹的 rank（bot 不拆炸弹）', () => {
     // 两组炸弹（8888 / 9999）互为唯一带牌来源，均被排除 → 无任何 trio-single 代表组合
     const hand = [
-      c('8'), c('8', 'H'), c('8', 'D'), c('8', 'C'),
-      c('9'), c('9', 'H'), c('9', 'D'), c('9', 'S'),
+      c('8'),
+      c('8', 'H'),
+      c('8', 'D'),
+      c('8', 'C'),
+      c('9'),
+      c('9', 'H'),
+      c('9', 'D'),
+      c('9', 'S'),
     ];
-    const trioSingles = enumerateCombos(hand).filter((combo) => combo.kind === 'trio-single');
+    const trioSingles = enumerateCombos(hand).filter(
+      (combo) => combo.kind === 'trio-single',
+    );
     expect(trioSingles).toHaveLength(0);
   });
 
   it('连对代表组合按窗口枚举', () => {
     const hand = [
-      c('3'), c('3', 'H'), c('4'), c('4', 'H'),
-      c('5'), c('5', 'H'), c('6'), c('6', 'S'),
+      c('3'),
+      c('3', 'H'),
+      c('4'),
+      c('4', 'H'),
+      c('5'),
+      c('5', 'H'),
+      c('6'),
+      c('6', 'S'),
     ];
-    const pairStraights = enumerateCombos(hand).filter((combo) => combo.kind === 'pair-straight');
+    const pairStraights = enumerateCombos(hand).filter(
+      (combo) => combo.kind === 'pair-straight',
+    );
     expect(pairStraights).toHaveLength(3);
   });
 });
@@ -330,16 +442,26 @@ describe('botChoosePlay 二期扩展牌型（P3）', () => {
     // 桌面：飞机带单 n=2（333 444 + 7 8，主点 4）；bot 手牌同组数更大（555 666，主点 6）
     // 其他形态（pair/trio-single/plane 不带等）均互不压制 → plane-single 是唯一可压组合
     const hand = [
-      c('5'), c('5', 'H'), c('5', 'D'),
-      c('6'), c('6', 'H'), c('6', 'D'),
-      c('2'), c('9'),
+      c('5'),
+      c('5', 'H'),
+      c('5', 'D'),
+      c('6'),
+      c('6', 'H'),
+      c('6', 'D'),
+      c('2'),
+      c('9'),
     ];
     const table: TablePlay = {
       seat: 'player',
       combo: comboOf([
-        c('3'), c('3', 'H'), c('3', 'D'),
-        c('4'), c('4', 'H'), c('4', 'D'),
-        c('7'), c('8'),
+        c('3'),
+        c('3', 'H'),
+        c('3', 'D'),
+        c('4'),
+        c('4', 'H'),
+        c('4', 'D'),
+        c('7'),
+        c('8'),
       ]),
     };
     const play = botChoosePlay(hand, table, 'bot-1');
@@ -366,52 +488,105 @@ describe('identifyCombo 二期扩展牌型（P3 定稿细则）', () => {
     const combo = identifyCombo([c('8'), c('8', 'H'), c('8', 'D'), c('5')]);
     expect(combo?.kind).toBe('trio-single');
     expect(combo?.mainValue).toBe(8);
-    expect(identifyCombo([c('8'), c('8', 'H'), c('8', 'D'), c('8', 'C')])?.kind).toBe('bomb');
+    expect(
+      identifyCombo([c('8'), c('8', 'H'), c('8', 'D'), c('8', 'C')])?.kind,
+    ).toBe('bomb');
   });
 
   it('三带二：3 同点 + 1 对（异点）', () => {
-    const combo = identifyCombo([c('9'), c('9', 'H'), c('9', 'D'), c('5'), c('5', 'S')]);
+    const combo = identifyCombo([
+      c('9'),
+      c('9', 'H'),
+      c('9', 'D'),
+      c('5'),
+      c('5', 'S'),
+    ]);
     expect(combo?.kind).toBe('trio-pair');
     expect(combo?.mainValue).toBe(9);
   });
 
   it('连对：≥3 对连续（每点恰好 2 张），2 不参与', () => {
-    const combo = identifyCombo([c('3'), c('3', 'H'), c('4'), c('4', 'H'), c('5'), c('5', 'S')]);
+    const combo = identifyCombo([
+      c('3'),
+      c('3', 'H'),
+      c('4'),
+      c('4', 'H'),
+      c('5'),
+      c('5', 'S'),
+    ]);
     expect(combo?.kind).toBe('pair-straight');
     expect(combo?.mainValue).toBe(5);
-    expect(identifyCombo([c('3'), c('3', 'H'), c('5'), c('5', 'H')])).toBeNull();
     expect(
-      identifyCombo([c('2'), c('2', 'H'), c('3'), c('3', 'H'), c('4'), c('4', 'S')]),
+      identifyCombo([c('3'), c('3', 'H'), c('5'), c('5', 'H')]),
     ).toBeNull();
     expect(
-      identifyCombo([c('3'), c('3', 'H'), c('6'), c('6', 'H'), c('9'), c('9', 'S')]),
+      identifyCombo([
+        c('2'),
+        c('2', 'H'),
+        c('3'),
+        c('3', 'H'),
+        c('4'),
+        c('4', 'S'),
+      ]),
+    ).toBeNull();
+    expect(
+      identifyCombo([
+        c('3'),
+        c('3', 'H'),
+        c('6'),
+        c('6', 'H'),
+        c('9'),
+        c('9', 'S'),
+      ]),
     ).toBeNull();
   });
 
   it('飞机不带：≥2 组连续三张，主点为序列最高', () => {
     const combo = identifyCombo([
-      c('7'), c('7', 'H'), c('7', 'D'),
-      c('8'), c('8', 'H'), c('8', 'D'),
+      c('7'),
+      c('7', 'H'),
+      c('7', 'D'),
+      c('8'),
+      c('8', 'H'),
+      c('8', 'D'),
     ]);
     expect(combo?.kind).toBe('plane');
     expect(combo?.mainValue).toBe(8);
     const triple = identifyCombo([
-      c('7'), c('7', 'H'), c('7', 'D'),
-      c('8'), c('8', 'H'), c('8', 'D'),
-      c('9'), c('9', 'H'), c('9', 'D'),
+      c('7'),
+      c('7', 'H'),
+      c('7', 'D'),
+      c('8'),
+      c('8', 'H'),
+      c('8', 'D'),
+      c('9'),
+      c('9', 'H'),
+      c('9', 'D'),
     ]);
     expect(triple?.kind).toBe('plane');
     expect(triple?.mainValue).toBe(9);
     expect(
-      identifyCombo([c('7'), c('7', 'H'), c('7', 'D'), c('9'), c('9', 'H'), c('9', 'D')]),
+      identifyCombo([
+        c('7'),
+        c('7', 'H'),
+        c('7', 'D'),
+        c('9'),
+        c('9', 'H'),
+        c('9', 'D'),
+      ]),
     ).toBeNull();
   });
 
   it('飞机带单：4n 张 = n 组连续三张 + n 张异点单牌', () => {
     const combo = identifyCombo([
-      c('3'), c('3', 'H'), c('3', 'D'),
-      c('4'), c('4', 'H'), c('4', 'D'),
-      c('5'), c('6'),
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+      c('5'),
+      c('6'),
     ]);
     expect(combo?.kind).toBe('plane-single');
     expect(combo?.mainValue).toBe(4);
@@ -420,9 +595,14 @@ describe('identifyCombo 二期扩展牌型（P3 定稿细则）', () => {
   it('互斥：带牌与主体同点 → 整组判非法（不回退更短序列、不忽略剩余牌）', () => {
     expect(
       identifyCombo([
-        c('3'), c('3', 'H'), c('3', 'D'),
-        c('4'), c('4', 'H'), c('4', 'D'),
-        c('3', 'S'), c('5'),
+        c('3'),
+        c('3', 'H'),
+        c('3', 'D'),
+        c('4'),
+        c('4', 'H'),
+        c('4', 'D'),
+        c('3', 'S'),
+        c('5'),
       ]),
     ).toBeNull();
   });
@@ -431,25 +611,45 @@ describe('identifyCombo 二期扩展牌型（P3 定稿细则）', () => {
     // 333444555 + 222：带牌 222 为 3 张同点 → 非法
     expect(
       identifyCombo([
-        c('3'), c('3', 'H'), c('3', 'D'),
-        c('4'), c('4', 'H'), c('4', 'D'),
-        c('5'), c('5', 'H'), c('5', 'D'),
-        c('2'), c('2', 'H'), c('2', 'D'),
+        c('3'),
+        c('3', 'H'),
+        c('3', 'D'),
+        c('4'),
+        c('4', 'H'),
+        c('4', 'D'),
+        c('5'),
+        c('5', 'H'),
+        c('5', 'D'),
+        c('2'),
+        c('2', 'H'),
+        c('2', 'D'),
       ]),
     ).toBeNull();
     // 333444 + 2222（4 张同点带牌）→ 非法（数量也不符 n=2）
     expect(
       identifyCombo([
-        c('3'), c('3', 'H'), c('3', 'D'),
-        c('4'), c('4', 'H'), c('4', 'D'),
-        c('2'), c('2', 'H'), c('2', 'D'), c('2', 'S'),
+        c('3'),
+        c('3', 'H'),
+        c('3', 'D'),
+        c('4'),
+        c('4', 'H'),
+        c('4', 'D'),
+        c('2'),
+        c('2', 'H'),
+        c('2', 'D'),
+        c('2', 'S'),
       ]),
     ).toBeNull();
     // 合法：333444 + 55（同点 2 张带牌）→ plane-single
     const combo = identifyCombo([
-      c('3'), c('3', 'H'), c('3', 'D'),
-      c('4'), c('4', 'H'), c('4', 'D'),
-      c('5'), c('5', 'H'),
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+      c('5'),
+      c('5', 'H'),
     ]);
     expect(combo?.kind).toBe('plane-single');
     expect(combo?.mainValue).toBe(4);
@@ -463,27 +663,47 @@ describe('identifyCombo 二期扩展牌型（P3 定稿细则）', () => {
     // 与 [3,4,5]（3 组）不等长 → 取 [3,4,5] n=3 → 剩余 999 10 10 10 = 7 张 ≠ 3 → 非法
     expect(
       identifyCombo([
-        c('3'), c('3', 'H'), c('3', 'D'),
-        c('4'), c('4', 'H'), c('4', 'D'),
-        c('5'), c('5', 'H'), c('5', 'D'),
-        c('9'), c('9', 'H'), c('9', 'D'),
-        c('10'), c('10', 'H'), c('10', 'D'),
+        c('3'),
+        c('3', 'H'),
+        c('3', 'D'),
+        c('4'),
+        c('4', 'H'),
+        c('4', 'D'),
+        c('5'),
+        c('5', 'H'),
+        c('5', 'D'),
+        c('9'),
+        c('9', 'H'),
+        c('9', 'D'),
+        c('10'),
+        c('10', 'H'),
+        c('10', 'D'),
       ]),
     ).toBeNull();
     // 并列同长：555666 与 777888 均 n=2，提交 555666 777888 → 最长段 [5,6,7,8]（4 组连续）
     // n=4 → 剩余 0 → plane 主点 8（全量消耗成立）
     const combo = identifyCombo([
-      c('5'), c('5', 'H'), c('5', 'D'),
-      c('6'), c('6', 'H'), c('6', 'D'),
-      c('7'), c('7', 'H'), c('7', 'D'),
-      c('8'), c('8', 'H'), c('8', 'D'),
+      c('5'),
+      c('5', 'H'),
+      c('5', 'D'),
+      c('6'),
+      c('6', 'H'),
+      c('6', 'D'),
+      c('7'),
+      c('7', 'H'),
+      c('7', 'D'),
+      c('8'),
+      c('8', 'H'),
+      c('8', 'D'),
     ]);
     expect(combo?.kind).toBe('plane');
     expect(combo?.mainValue).toBe(8);
   });
 
   it('互斥：纯 4 张同点是炸弹', () => {
-    expect(identifyCombo([c('3'), c('3', 'H'), c('3', 'D'), c('3', 'S')])?.kind).toBe('bomb');
+    expect(
+      identifyCombo([c('3'), c('3', 'H'), c('3', 'D'), c('3', 'S')])?.kind,
+    ).toBe('bomb');
   });
 });
 
@@ -503,30 +723,83 @@ describe('canBeat 二期扩展牌型（P3）', () => {
 
   it('连对 / 飞机：同对数（组数）比主点，不同对数（组数）互不压制', () => {
     const ps4 = comboOf([
-      c('3'), c('3', 'H'), c('4'), c('4', 'H'), c('5'), c('5', 'H'), c('6'), c('6', 'S'),
+      c('3'),
+      c('3', 'H'),
+      c('4'),
+      c('4', 'H'),
+      c('5'),
+      c('5', 'H'),
+      c('6'),
+      c('6', 'S'),
     ]);
-    const ps3 = comboOf([c('3'), c('3', 'H'), c('4'), c('4', 'H'), c('5'), c('5', 'S')]);
+    const ps3 = comboOf([
+      c('3'),
+      c('3', 'H'),
+      c('4'),
+      c('4', 'H'),
+      c('5'),
+      c('5', 'S'),
+    ]);
     expect(canBeat(ps3, ps4)).toBe(false);
-    const ps3Big = comboOf([c('4'), c('4', 'H'), c('5'), c('5', 'H'), c('6'), c('6', 'S')]);
+    const ps3Big = comboOf([
+      c('4'),
+      c('4', 'H'),
+      c('5'),
+      c('5', 'H'),
+      c('6'),
+      c('6', 'S'),
+    ]);
     expect(canBeat(ps3, ps3Big)).toBe(true);
 
-    const plane2 = comboOf([c('3'), c('3', 'H'), c('3', 'D'), c('4'), c('4', 'H'), c('4', 'D')]);
+    const plane2 = comboOf([
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+    ]);
     const plane3 = comboOf([
-      c('3'), c('3', 'H'), c('3', 'D'),
-      c('4'), c('4', 'H'), c('4', 'D'),
-      c('5'), c('5', 'H'), c('5', 'D'),
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+      c('5'),
+      c('5', 'H'),
+      c('5', 'D'),
     ]);
     expect(canBeat(plane2, plane3)).toBe(false);
-    const plane2Big = comboOf([c('4'), c('4', 'H'), c('4', 'D'), c('5'), c('5', 'H'), c('5', 'D')]);
+    const plane2Big = comboOf([
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+      c('5'),
+      c('5', 'H'),
+      c('5', 'D'),
+    ]);
     expect(canBeat(plane2, plane2Big)).toBe(true);
   });
 
   it('飞机不带与飞机带单互不压制（不同形态）；炸弹压一切', () => {
-    const plane = comboOf([c('3'), c('3', 'H'), c('3', 'D'), c('4'), c('4', 'H'), c('4', 'D')]);
+    const plane = comboOf([
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+    ]);
     const planeSingle = comboOf([
-      c('3'), c('3', 'H'), c('3', 'D'),
-      c('4'), c('4', 'H'), c('4', 'D'),
-      c('5'), c('6'),
+      c('3'),
+      c('3', 'H'),
+      c('3', 'D'),
+      c('4'),
+      c('4', 'H'),
+      c('4', 'D'),
+      c('5'),
+      c('6'),
     ]);
     expect(canBeat(plane, planeSingle)).toBe(false);
     expect(canBeat(planeSingle, plane)).toBe(false);

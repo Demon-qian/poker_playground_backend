@@ -70,7 +70,10 @@ export async function dropTestDatabase(): Promise<void> {
 }
 
 /** 直连测试库执行 SQL（用于 DB 级断言，如唯一索引兜底验证） */
-export async function queryTestDb<T = unknown>(sql: string, params: unknown[] = []): Promise<T[]> {
+export async function queryTestDb<T = unknown>(
+  sql: string,
+  params: unknown[] = [],
+): Promise<T[]> {
   const connection = await mysql.createConnection({
     host: process.env.DB_HOST ?? 'localhost',
     port: Number(process.env.DB_PORT ?? 3306),

@@ -1,8 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { cardKey } from '../src/common/cards/card-key.js';
 import { createShuffledDeck } from '../src/common/cards/deck.js';
-import { CARD_SNAPSHOT_VERSION, toSnapshot } from '../src/common/cards/snapshot.js';
-import { isCard, isRank, isSuit, RANKS, SUITS } from '../src/common/cards/types.js';
+import {
+  CARD_SNAPSHOT_VERSION,
+  toSnapshot,
+} from '../src/common/cards/snapshot.js';
+import {
+  isCard,
+  isRank,
+  isSuit,
+  RANKS,
+  SUITS,
+} from '../src/common/cards/types.js';
 
 describe('createShuffledDeck', () => {
   it('52 张、RANKS × SUITS 全覆盖且无重复', () => {
@@ -20,7 +29,9 @@ describe('cardKey', () => {
   it('rank-suit 唯一键：不同牌不同键，同点异花键不同', () => {
     expect(cardKey({ rank: 'A', suit: 'S' })).toBe('A-S');
     expect(cardKey({ rank: '10', suit: 'H' })).toBe('10-H');
-    expect(cardKey({ rank: '8', suit: 'S' })).not.toBe(cardKey({ rank: '8', suit: 'H' }));
+    expect(cardKey({ rank: '8', suit: 'S' })).not.toBe(
+      cardKey({ rank: '8', suit: 'H' }),
+    );
   });
 });
 

@@ -1,8 +1,20 @@
-import { Column, Entity, PrimaryColumn, UpdateDateColumn, Check } from 'typeorm';
+import {
+  Column,
+  Entity,
+  PrimaryColumn,
+  UpdateDateColumn,
+  Check,
+} from 'typeorm';
 
 /** 玩家游戏统计，复合主键 (player_id, game_type)，每玩家每游戏一行 */
-@Check('chk_stats_counts_non_negative', 'total_games >= 0 AND win_count >= 0 AND lose_count >= 0 AND draw_count >= 0')
-@Check('chk_stats_sum_equals_total', 'win_count + lose_count + draw_count = total_games')
+@Check(
+  'chk_stats_counts_non_negative',
+  'total_games >= 0 AND win_count >= 0 AND lose_count >= 0 AND draw_count >= 0',
+)
+@Check(
+  'chk_stats_sum_equals_total',
+  'win_count + lose_count + draw_count = total_games',
+)
 @Entity('player_game_stats')
 export class PlayerGameStatsEntity {
   @PrimaryColumn({ name: 'player_id', type: 'int', unsigned: true })

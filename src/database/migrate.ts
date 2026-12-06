@@ -17,7 +17,9 @@ async function main(): Promise<void> {
     } else if (command === 'revert') {
       await dataSource.undoLastMigration();
     } else if (command === 'status') {
-      const executed = await dataSource.query('SELECT name FROM migrations ORDER BY id');
+      const executed = await dataSource.query(
+        'SELECT name FROM migrations ORDER BY id',
+      );
       console.log(
         executed.length > 0
           ? `已执行迁移：${executed.map((r: { name: string }) => r.name).join(', ')}`

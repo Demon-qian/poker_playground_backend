@@ -33,8 +33,17 @@ export class Baseline1760000000000 implements MigrationInterface {
             isGenerated: true,
             generationStrategy: 'increment',
           }),
-          new TableColumn({ name: 'username', type: 'varchar', length: '50', isUnique: true }),
-          new TableColumn({ name: 'password_hash', type: 'varchar', length: '255' }),
+          new TableColumn({
+            name: 'username',
+            type: 'varchar',
+            length: '50',
+            isUnique: true,
+          }),
+          new TableColumn({
+            name: 'password_hash',
+            type: 'varchar',
+            length: '255',
+          }),
           new TableColumn({ name: 'nickname', type: 'varchar', length: '50' }),
           new TableColumn({
             name: 'created_at',
@@ -66,11 +75,19 @@ export class Baseline1760000000000 implements MigrationInterface {
             isGenerated: true,
             generationStrategy: 'increment',
           }),
-          new TableColumn({ name: 'session_id', type: 'varchar', length: '36' }),
+          new TableColumn({
+            name: 'session_id',
+            type: 'varchar',
+            length: '36',
+          }),
           new TableColumn({ name: 'game_type', type: 'varchar', length: '20' }),
           new TableColumn({ name: 'player_id', type: 'int', unsigned: true }),
           new TableColumn({ name: 'result', type: 'varchar', length: '20' }),
-          new TableColumn({ name: 'started_at', type: 'datetime', precision: 3 }),
+          new TableColumn({
+            name: 'started_at',
+            type: 'datetime',
+            precision: 3,
+          }),
           new TableColumn({ name: 'ended_at', type: 'datetime', precision: 3 }),
           new TableColumn({
             name: 'created_at',
@@ -79,13 +96,21 @@ export class Baseline1760000000000 implements MigrationInterface {
             default: 'CURRENT_TIMESTAMP(3)',
           }),
         ],
-        uniques: [new TableUnique({ name: 'uk_record_session', columnNames: ['session_id'] })],
+        uniques: [
+          new TableUnique({
+            name: 'uk_record_session',
+            columnNames: ['session_id'],
+          }),
+        ],
         indices: [
           new TableIndex({
             name: 'idx_record_player_type_time',
             columnNames: ['player_id', 'game_type', 'created_at'],
           }),
-          new TableIndex({ name: 'idx_record_player_time', columnNames: ['player_id', 'created_at'] }),
+          new TableIndex({
+            name: 'idx_record_player_time',
+            columnNames: ['player_id', 'created_at'],
+          }),
         ],
         foreignKeys: [
           new TableForeignKey({
@@ -104,7 +129,12 @@ export class Baseline1760000000000 implements MigrationInterface {
       new Table({
         name: 'blackjack_round',
         columns: [
-          new TableColumn({ name: 'game_record_id', type: 'int', unsigned: true, isPrimary: true }),
+          new TableColumn({
+            name: 'game_record_id',
+            type: 'int',
+            unsigned: true,
+            isPrimary: true,
+          }),
           new TableColumn({ name: 'player_final_hand', type: 'json' }),
           new TableColumn({ name: 'dealer_final_hand', type: 'json' }),
           new TableColumn({ name: 'player_final_score', type: 'smallint' }),
@@ -127,7 +157,12 @@ export class Baseline1760000000000 implements MigrationInterface {
       new Table({
         name: 'running_fast_round',
         columns: [
-          new TableColumn({ name: 'game_record_id', type: 'int', unsigned: true, isPrimary: true }),
+          new TableColumn({
+            name: 'game_record_id',
+            type: 'int',
+            unsigned: true,
+            isPrimary: true,
+          }),
           new TableColumn({ name: 'final_hand', type: 'json' }),
           new TableColumn({ name: 'opponents', type: 'json' }),
         ],
@@ -148,12 +183,42 @@ export class Baseline1760000000000 implements MigrationInterface {
       new Table({
         name: 'player_game_stats',
         columns: [
-          new TableColumn({ name: 'player_id', type: 'int', unsigned: true, isPrimary: true }),
-          new TableColumn({ name: 'game_type', type: 'varchar', length: '20', isPrimary: true }),
-          new TableColumn({ name: 'total_games', type: 'int', unsigned: true, default: 0 }),
-          new TableColumn({ name: 'win_count', type: 'int', unsigned: true, default: 0 }),
-          new TableColumn({ name: 'lose_count', type: 'int', unsigned: true, default: 0 }),
-          new TableColumn({ name: 'draw_count', type: 'int', unsigned: true, default: 0 }),
+          new TableColumn({
+            name: 'player_id',
+            type: 'int',
+            unsigned: true,
+            isPrimary: true,
+          }),
+          new TableColumn({
+            name: 'game_type',
+            type: 'varchar',
+            length: '20',
+            isPrimary: true,
+          }),
+          new TableColumn({
+            name: 'total_games',
+            type: 'int',
+            unsigned: true,
+            default: 0,
+          }),
+          new TableColumn({
+            name: 'win_count',
+            type: 'int',
+            unsigned: true,
+            default: 0,
+          }),
+          new TableColumn({
+            name: 'lose_count',
+            type: 'int',
+            unsigned: true,
+            default: 0,
+          }),
+          new TableColumn({
+            name: 'draw_count',
+            type: 'int',
+            unsigned: true,
+            default: 0,
+          }),
           new TableColumn({
             name: 'updated_at',
             type: 'datetime',

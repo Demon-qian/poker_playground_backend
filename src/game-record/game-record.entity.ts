@@ -1,4 +1,10 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 @Index('idx_record_player_type_time', ['playerId', 'gameType', 'createdAt'])
 @Index('idx_record_player_time', ['playerId', 'createdAt'])

@@ -1,9 +1,16 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BlackjackService } from '../src/blackjack/blackjack.service.js';
 import type { BlackjackAction } from '../src/blackjack/dto/blackjack.dto.js';
 import type { Card } from '../src/common/cards/types.js';
-import type { GameRecordService, RecordRoundInput } from '../src/game-record/game-record.service.js';
+import type {
+  GameRecordService,
+  RecordRoundInput,
+} from '../src/game-record/game-record.service.js';
 import { c } from './helpers/cards.js';
 
 /** 注入固定牌堆：按发牌顺序（玩家 2 张 → 庄家 2 张 → 补牌序列） */
@@ -18,12 +25,19 @@ function setDeck(...dealOrder: Card[]): void {
 }
 
 describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () => {
-  let recordRound: ReturnType<typeof vi.fn<Promise<unknown>, [RecordRoundInput]>>;
+  let recordRound: ReturnType<
+    typeof vi.fn<Promise<unknown>, [RecordRoundInput]>
+  >;
   let service: BlackjackService;
 
   beforeEach(() => {
-    recordRound = vi.fn(async (_input: RecordRoundInput) => ({ record: {}, alreadyRecorded: false }));
-    service = new BlackjackService({ recordRound } as unknown as GameRecordService);
+    recordRound = vi.fn(async (_input: RecordRoundInput) => ({
+      record: {},
+      alreadyRecorded: false,
+    }));
+    service = new BlackjackService({
+      recordRound,
+    } as unknown as GameRecordService);
   });
 
   it('天牌开局即终局并结算 win（P0-1）', async () => {
@@ -51,7 +65,14 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
   });
 
   it('stand 结算：庄家补牌后返回终局与庄家亮牌（P0-1）', async () => {
-    setDeck(c('10'), c('9', 'H'), c('3'), c('2', 'H'), c('3', 'D'), c('4', 'D'));
+    setDeck(
+      c('10'),
+      c('9', 'H'),
+      c('3'),
+      c('2', 'H'),
+      c('3', 'D'),
+      c('4', 'D'),
+    );
     const started = await service.startGame(1);
     const view = await service.act(1, started.sessionId, 'stand');
     expect(view.status).toBe('finished');
@@ -64,9 +85,9 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
   it('非法 action 返回 400 且不落库（P1-1）', async () => {
     setDeck(c('10'), c('9', 'H'), c('3'), c('2', 'H'));
     const started = await service.startGame(1);
-    await expect(service.act(1, started.sessionId, 'bogus' as unknown as BlackjackAction)).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.act(1, started.sessionId, 'bogus' as unknown as BlackjackAction),
+    ).rejects.toThrow(BadRequestException);
     expect(recordRound).not.toHaveBeenCalled();
   });
 
@@ -84,11 +105,16 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
     expect(recordRound).toHaveBeenCalledTimes(1);
 
     // 他人操作终局会话 → 403
-    await expect(service.act(2, started.sessionId, 'hit')).rejects.toThrow(ForbiddenException);
+    await expect(service.act(2, started.sessionId, 'hit')).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
   it('重放缓存 LRU：超上限淘汰最久未使用，被淘汰会话重放 404、未淘汰仍幂等重放（P2）', async () => {
-    service = new BlackjackService({ recordRound } as unknown as GameRecordService, 2);
+    service = new BlackjackService(
+      { recordRound } as unknown as GameRecordService,
+      2,
+    );
     const decks = [
       [c('10'), c('9', 'H'), c('3'), c('2', 'H'), c('3', 'D')],
       [c('9'), c('8', 'H'), c('K'), c('2', 'H'), c('3', 'D')],
@@ -102,7 +128,9 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
       await service.act(1, started.sessionId, 'stand');
     }
     // 第 1 局（最久未使用）已被淘汰 → 重放 404（与服务重启失效同口径）
-    await expect(service.act(1, sessionIds[0], 'stand')).rejects.toThrow(NotFoundException);
+    await expect(service.act(1, sessionIds[0], 'stand')).rejects.toThrow(
+      NotFoundException,
+    );
     // 第 2、3 局仍在缓存 → 幂等重放终局视图
     const replay2 = await service.act(1, sessionIds[1], 'stand');
     expect(replay2.status).toBe('finished');
@@ -114,7 +142,9 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
     setDeck(c('10'), c('9', 'H'), c('3'), c('2', 'H'), c('3', 'D'));
     const started = await service.startGame(1);
     recordRound.mockRejectedValueOnce(new Error('db down'));
-    await expect(service.act(1, started.sessionId, 'stand')).rejects.toThrow('db down');
+    await expect(service.act(1, started.sessionId, 'stand')).rejects.toThrow(
+      'db down',
+    );
 
     // 会话未被移除（已回滚到 act 前），重试同一动作 → 正常终局
     const view = await service.act(1, started.sessionId, 'stand');

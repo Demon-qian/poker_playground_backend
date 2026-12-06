@@ -1,4 +1,9 @@
-import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
 /** 自研 JWT 守卫（不引入 passport）：校验 Bearer token 并挂载 req.user */
@@ -14,7 +19,9 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('缺少访问令牌');
     }
     try {
-      const payload = this.jwtService.verify<{ sub: number; username: string }>(token);
+      const payload = this.jwtService.verify<{ sub: number; username: string }>(
+        token,
+      );
       request.user = { id: payload.sub, username: payload.username };
     } catch {
       throw new UnauthorizedException('访问令牌无效或已过期');

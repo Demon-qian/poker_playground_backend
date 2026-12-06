@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { GameRecordEntity } from './game-record.entity.js';
-import { RoundDetail, RoundDetailWriterRegistry } from './round-detail-writer.js';
+import {
+  RoundDetail,
+  RoundDetailWriterRegistry,
+} from './round-detail-writer.js';
 
 export type GameResult = 'win' | 'lose' | 'draw';
 
@@ -84,7 +87,12 @@ export class GameRecordService {
           endedAt: input.endedAt,
         });
         await writer.write(manager, saved.id, input.detail);
-        await this.upsertStats(manager, input.playerId, input.gameType, input.result);
+        await this.upsertStats(
+          manager,
+          input.playerId,
+          input.gameType,
+          input.result,
+        );
         return saved;
       });
       return { record, alreadyRecorded: false };
@@ -102,7 +110,10 @@ export class GameRecordService {
   }
 
   /** 历史记录游标分页：WHERE id < before_id ORDER BY id DESC，不使用 OFFSET */
-  async listHistory(playerId: number, options: HistoryQueryOptions = {}): Promise<HistoryPage> {
+  async listHistory(
+    playerId: number,
+    options: HistoryQueryOptions = {},
+  ): Promise<HistoryPage> {
     const limit = Math.min(Math.max(options.limit ?? 20, 1), 100);
     const qb = this.recordsRepository
       .createQueryBuilder('record')
@@ -110,7 +121,9 @@ export class GameRecordService {
       .orderBy('record.id', 'DESC')
       .take(limit + 1);
     if (options.gameType) {
-      qb.andWhere('record.gameType = :gameType', { gameType: options.gameType });
+      qb.andWhere('record.gameType = :gameType', {
+        gameType: options.gameType,
+      });
     }
     if (options.beforeId) {
       qb.andWhere('record.id < :beforeId', { beforeId: options.beforeId });

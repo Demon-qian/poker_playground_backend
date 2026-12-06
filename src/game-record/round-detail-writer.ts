@@ -12,7 +12,11 @@ export interface RoundDetail {
  */
 export interface RoundDetailWriter {
   readonly gameType: string;
-  write(manager: EntityManager, gameRecordId: number, detail: RoundDetail): Promise<void>;
+  write(
+    manager: EntityManager,
+    gameRecordId: number,
+    detail: RoundDetail,
+  ): Promise<void>;
 }
 
 @Injectable()

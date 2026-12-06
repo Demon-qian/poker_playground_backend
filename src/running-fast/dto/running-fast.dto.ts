@@ -8,4 +8,5 @@ export interface RunningFastPassInput {
   type: 'pass';
 }
 
-export type RunningFastActionInput = RunningFastPlayInput | RunningFastPassInput;
+export type RunningFastActionInput =
+  RunningFastPlayInput | RunningFastPassInput;

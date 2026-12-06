@@ -1,7 +1,10 @@
 import { Module, OnModuleInit } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
-import { GameRecordModule, RoundDetailWriterRegistry } from '../game-record/index.js';
+import {
+  GameRecordModule,
+  RoundDetailWriterRegistry,
+} from '../game-record/index.js';
 import { RunningFastRoundEntity } from './running-fast-round.entity.js';
 import { RunningFastRoundWriter } from './running-fast-round.writer.js';
 import { RunningFastController } from './running-fast.controller.js';
@@ -13,7 +16,11 @@ import { RunningFastService } from './running-fast.service.js';
  * - 依赖 AuthModule 提供登录鉴权，GameRecordModule 提供结算落库
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([RunningFastRoundEntity]), GameRecordModule, AuthModule],
+  imports: [
+    TypeOrmModule.forFeature([RunningFastRoundEntity]),
+    GameRecordModule,
+    AuthModule,
+  ],
   controllers: [RunningFastController],
   providers: [RunningFastRoundWriter, RunningFastService],
 })

@@ -74,7 +74,9 @@ async function main(): Promise<void> {
       return;
     }
     if (mismatches.length === 0) {
-      console.log(`对账通过：${rows.length} 组 (player, game) 的统计与记录聚合一致`);
+      console.log(
+        `对账通过：${rows.length} 组 (player, game) 的统计与记录聚合一致`,
+      );
       return;
     }
     console.error(`对账不一致：${mismatches.length} 组（记录侧 ←→ 统计侧）`);
@@ -92,7 +94,10 @@ async function main(): Promise<void> {
 }
 
 // 仅作为主模块运行时执行（单测导入本模块只覆盖纯函数，不连库）
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   // 支持 --database=xxx 覆盖目标库（默认取 .env 的 DB_DATABASE，再兜底 poker_playground）
   const dbArg = process.argv.find((arg) => arg.startsWith('--database='));
   if (dbArg) {
@@ -100,7 +105,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   console.log(`对账目标库：${process.env.DB_DATABASE ?? 'poker_playground'}`);
   await main().catch((error: unknown) => {
-    console.error(`对账脚本执行失败：${error instanceof Error ? error.message : String(error)}`);
+    console.error(
+      `对账脚本执行失败：${error instanceof Error ? error.message : String(error)}`,
+    );
     process.exitCode = 1;
   });
 }

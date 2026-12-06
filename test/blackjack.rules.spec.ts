@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { calculateHandScore, isBlackjack, isBust } from '../src/blackjack/rules/hand.js';
+import {
+  calculateHandScore,
+  isBlackjack,
+  isBust,
+} from '../src/blackjack/rules/hand.js';
 import { dealerShouldHit } from '../src/blackjack/rules/dealer.js';
 import { judgeRound } from '../src/blackjack/rules/judge.js';
 import { c } from './helpers/cards.js';
@@ -58,28 +62,47 @@ describe('dealerShouldHit（庄家策略）', () => {
 describe('judgeRound（胜负判定）', () => {
   it('玩家天牌胜过庄家非天牌 21 点', () => {
     // 庄家 [10,9,2] = 21 但三张，非天牌
-    expect(judgeRound([c('A'), c('K', 'H')], [c('10'), c('9', 'H'), c('2', 'D')])).toBe('win');
+    expect(
+      judgeRound([c('A'), c('K', 'H')], [c('10'), c('9', 'H'), c('2', 'D')]),
+    ).toBe('win');
   });
 
   it('双方天牌为平局', () => {
-    expect(judgeRound([c('A'), c('K', 'H')], [c('A', 'D'), c('Q', 'C')])).toBe('draw');
+    expect(judgeRound([c('A'), c('K', 'H')], [c('A', 'D'), c('Q', 'C')])).toBe(
+      'draw',
+    );
   });
 
   it('庄家天牌玩家非天牌为负', () => {
-    expect(judgeRound([c('10'), c('9', 'H')], [c('A'), c('K', 'D')])).toBe('lose');
+    expect(judgeRound([c('10'), c('9', 'H')], [c('A'), c('K', 'D')])).toBe(
+      'lose',
+    );
   });
 
   it('玩家爆牌直接负', () => {
-    expect(judgeRound([c('10'), c('9', 'H'), c('5', 'D')], [c('3'), c('2', 'H')])).toBe('lose');
+    expect(
+      judgeRound([c('10'), c('9', 'H'), c('5', 'D')], [c('3'), c('2', 'H')]),
+    ).toBe('lose');
   });
 
   it('庄家爆牌玩家赢（玩家未爆）', () => {
-    expect(judgeRound([c('10'), c('5', 'H')], [c('10', 'D'), c('7', 'C'), c('8', 'D')])).toBe('win');
+    expect(
+      judgeRound(
+        [c('10'), c('5', 'H')],
+        [c('10', 'D'), c('7', 'C'), c('8', 'D')],
+      ),
+    ).toBe('win');
   });
 
   it('点数相同平局，不同按点数比', () => {
-    expect(judgeRound([c('10'), c('8', 'H')], [c('9', 'D'), c('9', 'C')])).toBe('draw');
-    expect(judgeRound([c('10'), c('9', 'H')], [c('9', 'D'), c('8', 'C')])).toBe('win');
-    expect(judgeRound([c('9'), c('7', 'H')], [c('10', 'D'), c('7', 'C')])).toBe('lose');
+    expect(judgeRound([c('10'), c('8', 'H')], [c('9', 'D'), c('9', 'C')])).toBe(
+      'draw',
+    );
+    expect(judgeRound([c('10'), c('9', 'H')], [c('9', 'D'), c('8', 'C')])).toBe(
+      'win',
+    );
+    expect(judgeRound([c('9'), c('7', 'H')], [c('10', 'D'), c('7', 'C')])).toBe(
+      'lose',
+    );
   });
 });
