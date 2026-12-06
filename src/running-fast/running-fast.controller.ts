@@ -17,7 +17,7 @@ export class RunningFastController {
 
   /** 开局 */
   @Post('sessions')
-  start(@CurrentUser() user: AuthUser): Promise<RunningFastStateView> {
+  start(@CurrentUser() user: AuthUser): RunningFastStateView {
     return this.runningFastService.startGame(user.id);
   }
 

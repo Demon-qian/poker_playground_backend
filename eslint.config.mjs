@@ -35,10 +35,11 @@ export default tseslint.config(
       // Promise 误用检查（checksVoidReturn 全开：后端无 JSX，无需 attributes 豁免）
       '@typescript-eslint/no-misused-promises': 'error',
       // 与原 .oxlintrc.json 对齐
-      '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-floating-promises': 'error',
-      // 测试中的 async mock（vi.fn().mockResolvedValue 等）合法地没有 await
-      '@typescript-eslint/require-await': 'off',
+      // 摸底显式 any 为 0（四评转正）：src 全程禁 any
+      '@typescript-eslint/no-explicit-any': 'error',
+      // require-await：src 严格（startGame 同步化修复 1 处）；测试在 override 放宽
+      '@typescript-eslint/require-await': 'error',
       // 装饰器元数据 / DI 场景下的常见放宽
       '@typescript-eslint/no-unused-vars': [
         'error',
@@ -52,19 +53,20 @@ export default tseslint.config(
       // 第三档 P2-4/P2-5：P2-3 的类型收口已清零 src 违规，直接开启
       '@typescript-eslint/no-unsafe-call': 'error',
       '@typescript-eslint/no-unsafe-member-access': 'error',
-      // 类型安全豁免（第三档过渡，见 docs/lint-rules.md §第三档）
+      // 长期豁免（见 docs/lint-rules.md §4）：{} 作为泛型约束场景有用，与第三档无关
       '@typescript-eslint/no-empty-object-type': 'off',
     },
   },
   {
-    // 测试文件：vi.fn() 等 mock 链路天然是 any，类型安全规则局部放宽（docs/lint-rules.md §第三档）
+    // 测试文件放宽（分类见 docs/lint-rules.md §7）：vi.fn() 等 mock 链路天然 any；
+    // no-unsafe-return 已捞回（全 test 仅 1 处，已修复），require-await 同步放宽
     files: ['test/**'],
     rules: {
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',
-      '@typescript-eslint/no-unsafe-return': 'off',
+      '@typescript-eslint/require-await': 'off',
     },
   },
 );

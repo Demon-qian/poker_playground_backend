@@ -48,7 +48,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('4', 'H')],
       [c('5', 'S'), c('6', 'S')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     const view = await service.act(1, started.sessionId, {
       type: 'play',
       cards: [c('3')],
@@ -75,7 +75,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('4', 'H'), c('8', 'H')],
       [c('5', 'S')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     const view = await service.act(1, started.sessionId, {
       type: 'play',
       cards: [c('3')],
@@ -93,7 +93,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
 
   it('真人获胜：两 bot 均记 rank 2，finalHand 为空', async () => {
     setHands([c('5')], [c('3', 'H'), c('4', 'H')], [c('4', 'S'), c('5', 'H')]);
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     const view = await service.act(1, started.sessionId, {
       type: 'play',
       cards: [c('5')],
@@ -116,7 +116,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('7', 'D'), c('9', 'C'), c('10', 'C')],
       [c('4', 'D'), c('5', 'D')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     // 真人出 3S → bot-1 出 7D → bot-2 过 → 轮到真人
     const first = await service.act(1, started.sessionId, {
       type: 'play',
@@ -138,7 +138,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('4', 'H'), c('9', 'C')],
       [c('5', 'S'), c('6', 'S')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     await expect(
       service.act(1, started.sessionId, { type: 'play', cards: [c('9')] }),
     ).rejects.toThrow(BadRequestException);
@@ -152,7 +152,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
 
   it('非法动作类型返回 400（P1-1）', async () => {
     setHands([c('3'), c('8', 'S')], [c('4', 'H')], [c('5', 'S')]);
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     await expect(
       service.act(1, started.sessionId, { type: 'bogus' } as never),
     ).rejects.toThrow(BadRequestException);
@@ -164,7 +164,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
 
   it('自由出牌权时过牌返回 400', async () => {
     setHands([c('3'), c('8', 'S')], [c('4', 'H')], [c('5', 'S')]);
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     expect(started.freeTurn).toBe(true);
     await expect(
       service.act(1, started.sessionId, { type: 'pass' }),
@@ -177,7 +177,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('4', 'H')],
       [c('5', 'S'), c('6', 'S')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     const final = await service.act(1, started.sessionId, {
       type: 'play',
       cards: [c('3')],
@@ -204,7 +204,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('4', 'H')],
       [c('5', 'S'), c('6', 'S')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     recordRound.mockRejectedValueOnce(new Error('db down'));
     await expect(
       service.act(1, started.sessionId, { type: 'play', cards: [c('3')] }),
@@ -233,7 +233,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
     const sessionIds: string[] = [];
     for (const [playerHand, bot1Hand, bot2Hand] of setups) {
       setHands(playerHand, bot1Hand, bot2Hand);
-      const started = await service.startGame(1);
+      const started = service.startGame(1);
       sessionIds.push(started.sessionId);
       // 玩家出一张 → bot-1 压更大数据出完 → 终局 lose
       await service.act(1, started.sessionId, {
@@ -259,7 +259,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('2')],
       [c('2', 'H')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     const view = await service.act(1, started.sessionId, {
       type: 'play',
       cards: [c('3'), c('3', 'H'), c('3', 'D'), c('5')],
@@ -288,7 +288,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('10')],
       [c('J')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     const view = await service.act(1, started.sessionId, {
       type: 'play',
       cards: [
@@ -317,7 +317,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
       [c('4', 'H'), c('9', 'C')],
       [c('5', 'S'), c('5', 'D')],
     );
-    const started = await service.startGame(1);
+    const started = service.startGame(1);
     // 玩家出 3 → bot-1 压 4H → bot-2 过 → 回到玩家，桌面为 bot-1 的单张 4
     await service.act(1, started.sessionId, { type: 'play', cards: [c('3')] });
 

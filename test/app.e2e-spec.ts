@@ -397,7 +397,9 @@ describe('全链路 e2e（独立测试库 poker_playground_test）', () => {
             expect(isRank(tableCard.rank)).toBe(true);
           }
           const tableMax = Math.max(
-            ...tableCards.map((c) => RANK_VALUES[c.rank]),
+            ...tableCards.map((c) =>
+              isRank(c.rank) ? RANK_VALUES[c.rank] : Number.NaN,
+            ),
           );
           const card = view.playerHand.find(
             (c) => isRank(c.rank) && RANK_VALUES[c.rank] > tableMax,

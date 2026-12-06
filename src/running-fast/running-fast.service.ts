@@ -73,7 +73,7 @@ export class RunningFastService {
     this.finishedViews = new LruCache(finishedViewCacheLimit);
   }
 
-  async startGame(playerId: number): Promise<RunningFastStateView> {
+  startGame(playerId: number): RunningFastStateView {
     const { hands } = dealHands();
     const session: RunningFastSession = {
       sessionId: randomUUID(),
