@@ -23,20 +23,17 @@ export default tseslint.config(
       },
     },
     rules: {
-      // 第一档（见 docs/lint-rules.md 第 5 节）
+      // 第一档（见 docs/lint-rules.md §第一档）
       'no-var': 'error',
       'prefer-const': 'error',
       'eqeqeq': ['error', 'smart'],
       // CLI 运维脚本（migrate / audit-stats）用 console.info 输出，业务代码禁止裸 log
       'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
       '@typescript-eslint/only-throw-error': 'error',
-      // 第二档：恒真/恒假与冗余判空检查（见 docs/lint-rules.md 第 6 节）
+      // 第二档：恒真/恒假与冗余判空检查（见 docs/lint-rules.md §第二档）
       '@typescript-eslint/no-unnecessary-condition': 'error',
-      // Promise 误用检查；attributes: false 豁免框架事件属性处的 async 回调
-      '@typescript-eslint/no-misused-promises': [
-        'error',
-        { checksVoidReturn: { attributes: false } },
-      ],
+      // Promise 误用检查（checksVoidReturn 全开：后端无 JSX，无需 attributes 豁免）
+      '@typescript-eslint/no-misused-promises': 'error',
       // 与原 .oxlintrc.json 对齐
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-floating-promises': 'error',
@@ -47,6 +44,7 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
+      // 类型安全豁免（第三档过渡，见 docs/lint-rules.md §第三档）
       '@typescript-eslint/no-empty-object-type': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
