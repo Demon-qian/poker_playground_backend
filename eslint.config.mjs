@@ -49,10 +49,11 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-return': 'error',
       // 第三档 P2-3：auth 请求对象与 migrate query 泛型收口后开启（docs/lint-rules.md §第三档）
       '@typescript-eslint/no-unsafe-assignment': 'error',
+      // 第三档 P2-4/P2-5：P2-3 的类型收口已清零 src 违规，直接开启
+      '@typescript-eslint/no-unsafe-call': 'error',
+      '@typescript-eslint/no-unsafe-member-access': 'error',
       // 类型安全豁免（第三档过渡，见 docs/lint-rules.md §第三档）
       '@typescript-eslint/no-empty-object-type': 'off',
-      '@typescript-eslint/no-unsafe-call': 'off',
-      '@typescript-eslint/no-unsafe-member-access': 'off',
     },
   },
   {
