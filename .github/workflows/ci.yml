@@ -78,7 +78,7 @@ jobs:
       DB_PORT: '3306'
       DB_USERNAME: root
       DB_PASSWORD: ci_root_pw
-      DB_DATABASE: poker_playground
+      DB_DATABASE: poker_playground_audit_ci
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -87,12 +87,16 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Ensure DB（脚本守卫：库名须以 _ci/_test 结尾）
+        run: node scripts/ensure-db.mjs
       - name: Migrate（建表）
         run: npm run migration:run
       - name: Seed 对账种子数据
         run: node scripts/seed-audit.mjs
-      - name: stats:audit（记录聚合 vs 统计，不一致即失败）
+      - name: stats:audit（记录聚合 vs 统计，一致）
         run: npm run stats:audit
+      - name: 负向用例（改脏统计 → 对账必须失败 → 恢复 → 必须通过）
+        run: node scripts/audit-negative.mjs
 
   # ===== 跨仓库契约联动（预埋，未启用）=====
   # 私有仓库的 GITHUB_TOKEN 无权 checkout 同账号其他仓库，启用需：
@@ -113,5 +117,5 @@ jobs:
   #       with:
   #         node-version: 24
   #         cache-dependency-path: frontend/package-lock.json
-  #     - name: Frontend lint + test
-  #       run: cd frontend && npm ci && npm run lint && npm test
+  #     - name: Frontend lint + test + build（参数 frontend：脚本按相对目录找对侧）
+  #       run: bash scripts/contract-check.sh frontend
