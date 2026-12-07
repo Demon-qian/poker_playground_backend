@@ -66,8 +66,10 @@ GitHub 托管的 MySQL 8 服务容器（root 全权限，自动建/销 `poker_pl
   （本地脚本，一键执行 frontend lint + test；两仓库 CI 目前互不联动，自动触发需
   对侧 PAT，已在 ci.yml 注释预埋）。
 - `stats:audit` 对账已入 CI（独立 `audit` job：迁移建表 → `scripts/seed-audit.mjs` 注入
-  与统计一致的种子数据 → 对账；空库直接 audit 会「暂无记录快速通过」，故必须先播种），
-  本地验收时照常执行。
+  与统计一致的种子数据 → 对账 → `scripts/audit-negative.mjs` 负向用例）。空库直接 audit 会
+  「暂无记录快速通过」，故必须先播种；三脚本共用 `scripts/ci-env.mjs`，**库名白名单
+  `poker_playground_audit_ci`**（开发库与 e2e 测试库 `*_test` 一律拒绝写入），
+  负向用例改脏后 `finally` 无条件恢复，本地跑也不留脏数据。
 
 ## AI 协作约定
 

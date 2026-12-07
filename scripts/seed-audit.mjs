@@ -1,37 +1,19 @@
 // CI 对账种子（scripts/seed-audit.mjs）：向对账库注入与统计一致的固定对局数据，
 // 供 stats:audit 产生有意义的对账（空库直接 audit 会「暂无记录快速通过」）。
-// 守卫：DB_DATABASE 必须以 _ci / _test 结尾，防止误写开发库（CI 用 poker_playground_audit_ci）。
-// 用法：node scripts/seed-audit.mjs（前置：库已建 + npm run migration:run 已跑）。
+// 守卫见 ci-env.mjs：库名必须为白名单 poker_playground_audit_ci。
+// 用法：node scripts/seed-audit.mjs（前置：ensure-db + npm run migration:run）。
 // 幂等：按种子 player（id 999001 / username ci_audit_seed）在事务内先删后插。
-import { readFileSync } from 'node:fs';
 import mysql from 'mysql2/promise';
+import {
+  assertAuditDb,
+  dbConnectionOptions,
+  loadCiEnv,
+} from './ci-env.mjs';
 
-// 环境变量优先（CI 注入），本地回退读 backend/.env
-const env = { ...process.env };
-try {
-  for (const line of readFileSync(new URL('../.env', import.meta.url), 'utf8').split('\n')) {
-    const m = line.match(/^([A-Z_]+)=(.*)$/);
-    if (m && env[m[1]] === undefined) env[m[1]] = m[2].trim();
-  }
-} catch {
-  /* .env 不存在（CI）时静默跳过 */
-}
+const env = loadCiEnv();
+const DB = assertAuditDb(env);
 
-const DB = env.DB_DATABASE;
-if (!DB || !/_(ci|test)$/.test(DB)) {
-  console.error(
-    `拒绝执行：DB_DATABASE 必须以 _ci 或 _test 结尾（当前：${DB ?? '未设置'}），防止误写开发库`,
-  );
-  process.exit(1);
-}
-
-const conn = await mysql.createConnection({
-  host: env.DB_HOST ?? 'localhost',
-  port: Number(env.DB_PORT ?? 3306),
-  user: env.DB_USERNAME,
-  password: env.DB_PASSWORD,
-  database: DB,
-});
+const conn = await mysql.createConnection(dbConnectionOptions(env));
 
 const PLAYER_ID = 999001;
 await conn.beginTransaction();

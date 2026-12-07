@@ -65,7 +65,7 @@ jobs:
         image: mysql:8
         env:
           MYSQL_ROOT_PASSWORD: ci_root_pw
-          MYSQL_DATABASE: poker_playground
+          MYSQL_DATABASE: poker_playground_audit_ci
         ports:
           - 3306:3306
         options: >-
