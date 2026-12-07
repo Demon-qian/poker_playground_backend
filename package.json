@@ -25,7 +25,8 @@
     "migration:run": "npm run build && node dist/database/migrate.js run",
     "migration:revert": "npm run build && node dist/database/migrate.js revert",
     "migration:status": "npm run build && node dist/database/migrate.js status",
-    "stats:audit": "npm run build && node dist/database/audit-stats.js"
+    "stats:audit": "npm run build && node dist/database/audit-stats.js",
+    "check:contract": "bash scripts/contract-check.sh"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

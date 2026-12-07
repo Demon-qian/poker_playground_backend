@@ -93,3 +93,25 @@ jobs:
         run: node scripts/seed-audit.mjs
       - name: stats:audit（记录聚合 vs 统计，不一致即失败）
         run: npm run stats:audit
+
+  # ===== 跨仓库契约联动（预埋，未启用）=====
+  # 私有仓库的 GITHUB_TOKEN 无权 checkout 同账号其他仓库，启用需：
+  #   1. GitHub 建 fine-grained PAT（允许读对侧仓库 Contents）
+  #   2. 两仓库各配 secret：CONTRACT_PAT
+  #   3. 取消下一 job 注释（frontend 仓库 ci.yml 有对称块）
+  # 日常契约验证请用本地脚本：npm run check:contract
+  # contract-check:
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v5
+  #     - uses: actions/checkout@v5
+  #       with:
+  #         repository: Demon-qian/poker_playground_frontend
+  #         token: ${{ secrets.CONTRACT_PAT }}
+  #         path: frontend
+  #     - uses: actions/setup-node@v5
+  #       with:
+  #         node-version: 24
+  #         cache-dependency-path: frontend/package-lock.json
+  #     - name: Frontend lint + test
+  #       run: cd frontend && npm ci && npm run lint && npm test
