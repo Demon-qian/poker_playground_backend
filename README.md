@@ -63,8 +63,9 @@ GitHub 托管的 MySQL 8 服务容器（root 全权限，自动建/销 `poker_pl
   与本地 `.env` 的环境差异可能暴露环境相关用例。
 - 涉及前后端契约（`docs/api.md`、牌型 kind 等）的改动，须在 frontend 仓库同步跑
   lint + test 验证后再合并（两仓库 CI 目前互不联动）。
-- `stats:audit` 对账暂未入 CI（服务容器为空库、e2e 库测试后即销毁，需单独 job 承载），
-  仍在本地验收时执行。
+- `stats:audit` 对账已入 CI（独立 `audit` job：迁移建表 → `scripts/seed-audit.mjs` 注入
+  与统计一致的种子数据 → 对账；空库直接 audit 会「暂无记录快速通过」，故必须先播种），
+  本地验收时照常执行。
 
 ## AI 协作约定
 

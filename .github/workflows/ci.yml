@@ -56,3 +56,40 @@ jobs:
         run: npm run build
       - name: E2E（连 MySQL 服务容器，自动建/销测试库）
         run: npm run test:e2e
+
+  # 对账 job：空库直接 audit 会「暂无记录快速通过」，故注入种子数据后再对账
+  audit:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_pw
+          MYSQL_DATABASE: poker_playground
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_pw"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_USERNAME: root
+      DB_PASSWORD: ci_root_pw
+      DB_DATABASE: poker_playground
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Migrate（建表）
+        run: npm run migration:run
+      - name: Seed 对账种子数据
+        run: node scripts/seed-audit.mjs
+      - name: stats:audit（记录聚合 vs 统计，不一致即失败）
+        run: npm run stats:audit
