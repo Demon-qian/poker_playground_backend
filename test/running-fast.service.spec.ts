@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { RunningFastService } from '../src/running-fast/running-fast.service.js';
 import type { Card } from '../src/common/cards/types.js';
 import type { RunningFastRoundDetail } from '../src/running-fast/running-fast-round.writer.js';
@@ -27,16 +28,16 @@ function setHands(player: Card[], bot1: Card[], bot2: Card[]): void {
 }
 
 describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', () => {
-  let recordRound: ReturnType<
-    typeof vi.fn<Promise<unknown>, [RecordRoundInput]>
-  >;
+  let recordRound: Mock<(input: RecordRoundInput) => Promise<unknown>>;
   let service: RunningFastService;
 
   beforeEach(() => {
-    recordRound = vi.fn(async (_input: RecordRoundInput) => ({
-      record: {},
-      alreadyRecorded: false,
-    }));
+    recordRound = vi.fn((_input: RecordRoundInput) =>
+      Promise.resolve({
+        record: {},
+        alreadyRecorded: false,
+      }),
+    );
     service = new RunningFastService({
       recordRound,
     } as unknown as GameRecordService);
@@ -57,7 +58,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
     expect(view.status).toBe('finished');
     expect(view.result).toBe('lose');
     expect(recordRound).toHaveBeenCalledTimes(1);
-    const detail = (recordRound.mock.calls[0][0] as RecordRoundInput)
+    const detail = recordRound.mock.calls[0][0]
       .detail as RunningFastRoundDetail;
     expect(detail.opponents.opponents).toEqual([
       { botId: 'bot-1', rank: 1, remaining: 0 },
@@ -83,7 +84,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
 
     expect(view.status).toBe('finished');
     expect(view.result).toBe('lose');
-    const detail = (recordRound.mock.calls[0][0] as RecordRoundInput)
+    const detail = recordRound.mock.calls[0][0]
       .detail as RunningFastRoundDetail;
     expect(detail.opponents.opponents).toEqual([
       { botId: 'bot-1', rank: 2, remaining: 1 },
@@ -101,7 +102,7 @@ describe('RunningFastService 名次与校验（P0-3 / P0-2 / P1-2 / P1-1）', ()
 
     expect(view.status).toBe('finished');
     expect(view.result).toBe('win');
-    const input = recordRound.mock.calls[0][0] as RecordRoundInput;
+    const input = recordRound.mock.calls[0][0];
     expect(input.result).toBe('win');
     const detail = input.detail as RunningFastRoundDetail;
     expect(detail.finalHand.cards).toEqual([]);

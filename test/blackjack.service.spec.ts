@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { BlackjackService } from '../src/blackjack/blackjack.service.js';
 import type { BlackjackAction } from '../src/blackjack/dto/blackjack.dto.js';
 import type { Card } from '../src/common/cards/types.js';
@@ -25,16 +26,16 @@ function setDeck(...dealOrder: Card[]): void {
 }
 
 describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () => {
-  let recordRound: ReturnType<
-    typeof vi.fn<Promise<unknown>, [RecordRoundInput]>
-  >;
+  let recordRound: Mock<(input: RecordRoundInput) => Promise<unknown>>;
   let service: BlackjackService;
 
   beforeEach(() => {
-    recordRound = vi.fn(async (_input: RecordRoundInput) => ({
-      record: {},
-      alreadyRecorded: false,
-    }));
+    recordRound = vi.fn((_input: RecordRoundInput) =>
+      Promise.resolve({
+        record: {},
+        alreadyRecorded: false,
+      }),
+    );
     service = new BlackjackService({
       recordRound,
     } as unknown as GameRecordService);
@@ -48,7 +49,7 @@ describe('BlackjackService 终局状态与结算（P0-1 / P1-2 / P1-1）', () =>
     expect(view.dealerScore).not.toBeNull();
 
     expect(recordRound).toHaveBeenCalledTimes(1);
-    const input = recordRound.mock.calls[0][0] as RecordRoundInput;
+    const input = recordRound.mock.calls[0][0];
     expect(input.gameType).toBe('blackjack');
     expect(input.result).toBe('win');
     expect(input.detail.v).toBe(1);

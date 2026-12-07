@@ -39,7 +39,11 @@
 
 **类型安全收口总览（✅ 2026-12-06 第三档 + 四评收尾完成）**：
 
-- 5 条 `no-unsafe-*`：src 全量 error；test override 内关闭 4 条，`no-unsafe-return` 已捞回（分类数据见 §7）
+- 5 条 `no-unsafe-*`：src 全量 error；**放宽范围已收窄**（五轮收尾，2026-12-07）：仅
+  `test/app.e2e-spec.ts` + `test/helpers/**` 关闭 4 条（86 处大头在 e2e spec 的 HTTP 客户端与
+  `app.get()` any 链路），`no-unsafe-return` 不放宽；**单测 spec 已全部类型收口，与 src 同严**
+  （vi.fn mock 显式 `Mock<T>` 类型、mock 实现去无谓 async）；前端 test 层实测 0 违规，
+  override 已不含任何 rules
 - `no-explicit-any`：四评摸底两仓库显式 any 均为 **0**，已转正为 error（原「DTO 边界 off」豁免取消）
 - `require-await`：src 全量 error，仅 test override 放宽（原全局 off 的理由只针对测试，按四评口径收回 src）
 - 残余放宽仅两处：`no-empty-object-type` off（长期豁免）+ 测试 override 块

@@ -1,5 +1,6 @@
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Mock } from 'vitest';
 import {
   GameRecordService,
   type RecordRoundInput,
@@ -31,23 +32,31 @@ describe('GameRecordService.recordRound', () => {
     save: ReturnType<typeof vi.fn>;
     query: ReturnType<typeof vi.fn>;
   };
-  let writer: RoundDetailWriter;
+  let writer: {
+    gameType: 'blackjack';
+    write: Mock<RoundDetailWriter['write']>;
+  };
 
   beforeEach(() => {
     recordsRepository = { findOne: vi.fn() };
     manager = {
-      findOne: vi.fn(async () => null),
-      save: vi.fn(async (_entity: unknown, data: Record<string, unknown>) => ({
-        ...data,
-        id: 42,
-      })),
-      query: vi.fn(async () => undefined),
+      findOne: vi.fn(() => Promise.resolve(null)),
+      save: vi.fn((_entity: unknown, data: Record<string, unknown>) =>
+        Promise.resolve({
+          ...data,
+          id: 42,
+        }),
+      ),
+      query: vi.fn(() => Promise.resolve(undefined)),
     };
     transaction = vi.fn(
       async (callback: (m: EntityManager) => Promise<unknown>) =>
         callback(manager as unknown as EntityManager),
     );
-    writer = { gameType: 'blackjack', write: vi.fn(async () => undefined) };
+    writer = {
+      gameType: 'blackjack',
+      write: vi.fn(() => Promise.resolve(undefined)),
+    };
 
     service = new GameRecordService(
       recordsRepository as unknown as Repository<GameRecordEntity>,
@@ -121,7 +130,7 @@ describe('GameRecordService.listHistory', () => {
       andWhere: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
       take: vi.fn().mockReturnThis(),
-      getMany: vi.fn(async () => rows),
+      getMany: vi.fn(() => Promise.resolve(rows)),
     };
     const recordsRepository = {
       findOne: vi.fn(),
@@ -147,7 +156,7 @@ describe('GameRecordService.listHistory', () => {
       andWhere: vi.fn().mockReturnThis(),
       orderBy: vi.fn().mockReturnThis(),
       take: vi.fn().mockReturnThis(),
-      getMany: vi.fn(async () => rows),
+      getMany: vi.fn(() => Promise.resolve(rows)),
     };
     const recordsRepository = {
       findOne: vi.fn(),

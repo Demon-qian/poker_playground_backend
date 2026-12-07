@@ -28,13 +28,15 @@ describe('AuthService', () => {
   beforeEach(() => {
     playersRepository = {
       findOne: vi.fn(),
-      save: vi.fn(async (player: Partial<PlayerEntity>) => ({
-        ...player,
-        id: 1,
-      })),
+      save: vi.fn((player: Partial<PlayerEntity>) =>
+        Promise.resolve({
+          ...player,
+          id: 1,
+        }),
+      ),
       create: vi.fn((data: Partial<PlayerEntity>) => data),
       createQueryBuilder: vi.fn(),
-      update: vi.fn(async () => ({})),
+      update: vi.fn(() => Promise.resolve({})),
     };
     jwtService = { sign: vi.fn(() => 'signed-token') };
     service = new AuthService(
@@ -106,12 +108,14 @@ describe('AuthService', () => {
       const queryBuilder = {
         addSelect: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
-        getOne: vi.fn(async () => ({
-          id: 1,
-          username: 'alice',
-          nickname: '爱丽丝',
-          passwordHash: hash,
-        })),
+        getOne: vi.fn(() =>
+          Promise.resolve({
+            id: 1,
+            username: 'alice',
+            nickname: '爱丽丝',
+            passwordHash: hash,
+          }),
+        ),
       };
       playersRepository.createQueryBuilder.mockReturnValue(queryBuilder);
       const input: LoginInput = { username: 'alice', password: 'secret123' };
@@ -126,7 +130,7 @@ describe('AuthService', () => {
       const queryBuilder = {
         addSelect: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
-        getOne: vi.fn(async () => null),
+        getOne: vi.fn(() => Promise.resolve(null)),
       };
       playersRepository.createQueryBuilder.mockReturnValue(queryBuilder);
 
@@ -218,12 +222,14 @@ describe('AuthService', () => {
       const queryBuilder = {
         addSelect: vi.fn().mockReturnThis(),
         where: vi.fn().mockReturnThis(),
-        getOne: vi.fn(async () => ({
-          id: 5,
-          username: 'deleted_5',
-          nickname: '已注销用户',
-          passwordHash: newHash,
-        })),
+        getOne: vi.fn(() =>
+          Promise.resolve({
+            id: 5,
+            username: 'deleted_5',
+            nickname: '已注销用户',
+            passwordHash: newHash,
+          }),
+        ),
       };
       playersRepository.createQueryBuilder.mockReturnValue(queryBuilder);
       await expect(

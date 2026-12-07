@@ -210,7 +210,7 @@ describe('checkLegalPlay', () => {
     const table: TablePlay = { seat: 'bot-1', combo: comboOf([c('4')]) };
     expect(checkLegalPlay(hand, table, 'player', [c('5')])).toEqual({
       ok: true,
-      combo: expect.objectContaining({ kind: 'single' }),
+      combo: expect.objectContaining({ kind: 'single' }) as Combo,
     });
     // 对子不能压单张（不同牌型）
     expect(

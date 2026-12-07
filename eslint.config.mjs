@@ -58,9 +58,10 @@ export default tseslint.config(
     },
   },
   {
-    // 测试文件放宽（分类见 docs/lint-rules.md §7）：vi.fn() 等 mock 链路天然 any；
-    // no-unsafe-return 已捞回（全 test 仅 1 处，已修复），require-await 同步放宽
-    files: ['test/**'],
+    // 放宽范围已收窄（2026-12-07 五轮收尾）：仅 e2e spec 的 any 链路（HTTP 客户端与
+    // app.get() 返回值）；单测 spec 已全部按类型收口，与 src 同严。
+    // no-unsafe-return 不在放宽列表（e2e 唯一一处已修）。
+    files: ['test/app.e2e-spec.ts', 'test/helpers/**'],
     rules: {
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
