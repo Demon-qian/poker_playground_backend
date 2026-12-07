@@ -73,6 +73,7 @@ export default tseslint.config(
   {
     // 运维脚本（scripts/*.mjs）不在 tsconfig project 内：仅关闭类型感知规则，基础 lint 照跑
     files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
     ...tseslint.configs.disableTypeChecked,
   },
 );
