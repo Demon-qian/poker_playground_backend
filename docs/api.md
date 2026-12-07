@@ -25,7 +25,7 @@
 
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
-| POST | `/api/auth/register` | 注册：`{ username, password, nickname }` → `{ access_token, player }`；用户名不可使用保留前缀 `deleted_`（大小写不敏感，注销账号占用） | 已实现 |
+| POST | `/api/auth/register` | 注册：`{ username, password, nickname }` → `{ access_token, player }`；username 必填（2~50 字符）、nickname 必填（1~50 字符）；用户名不可使用保留前缀 `deleted_`（大小写不敏感，注销账号占用） | 已实现 |
 | POST | `/api/auth/login` | 登录：`{ username, password }` → `{ access_token, player }` | 已实现 |
 | DELETE | `/api/auth/account` | 注销账号（需 JWT，幂等）：匿名化本人账号（`username → deleted_<id>`、`nickname → 已注销用户`、密码哈希随机重置），`game_record` / 明细 / 统计全部保留；响应 `{ deleted: true }`。已签发 JWT 有效期内仍可用，注销后进行中对局可打完并正常结算（2026-11-30 二期 P1） | 已实现 |
 
@@ -36,7 +36,7 @@
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
 | POST | `/api/blackjack/sessions` | 开局 → 状态视图 | 已实现 |
-| POST | `/api/blackjack/sessions/:sessionId/actions` | 提交操作 `{ action: 'hit' \| 'stand' }` → 操作后状态视图 | 已实现 |
+| POST | `/api/blackjack/sessions/:sessionId/actions` | 提交操作 `{ action: 'hit' \| 'stand' }` → 操作后状态视图。**注意：动作字段为 `action`，与跑得快的 `type` 不同，不可混用** | 已实现 |
 
 - **状态视图**：`{ sessionId, status: 'player_turn' \| 'finished', playerHand, playerScore, dealerHand, dealerScore, result }`
 - 玩家回合 `dealerHand` 仅含庄家明牌（1 张），`dealerScore` 为 `null`；终局返回庄家全部手牌、`dealerScore` 与 `result`（`win` / `lose` / `draw`）
@@ -52,7 +52,7 @@
 | 方法 | 路径 | 用途 | 状态 |
 |---|---|---|---|
 | POST | `/api/running-fast/sessions` | 开局 → 状态视图 | 已实现 |
-| POST | `/api/running-fast/sessions/:sessionId/actions` | 提交动作 → 状态视图 | 已实现 |
+| POST | `/api/running-fast/sessions/:sessionId/actions` | 提交动作 → 状态视图。**注意：动作字段为 `type`，与 21 点的 `action` 不同，不可混用** | 已实现 |
 
 - **动作**：`{ type: 'play', cards: [{ rank, suit }] }` 或 `{ type: 'pass' }`；合法性一律由服务端校验，非法出牌返回区分原因的 400 文案（2026-11-29 P1-5 整改）：「出牌不合法：牌型不符合规则…」（不成牌型）／「出牌不合法：手牌中没有这些牌」（出手里没有的牌或重复出同一张）／「出牌不合法：压不起上家的牌」（被压时压不起）；动作类型不合法 / 自由出牌权时过牌亦为 4xx
 - 同点数不同花色均可出（压制只看点数不看花色）；同一张牌不可重复提交
