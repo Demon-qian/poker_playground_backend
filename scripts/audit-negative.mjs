@@ -13,8 +13,11 @@ const env = loadCiEnv();
 assertAuditDb(env);
 
 const SEED_SESSION = 'audit-seed-bj-win';
-const CORRUPT = `UPDATE game_record SET result = 'lose' WHERE session_id = '${SEED_SESSION}'`;
-const RESTORE = `UPDATE game_record SET result = 'win' WHERE session_id = '${SEED_SESSION}'`;
+// 一律参数化（八评 P2-8），与项目其他 SQL 风格一致
+const CORRUPT = 'UPDATE game_record SET result = ? WHERE session_id = ?';
+const CORRUPT_ARGS = ['lose', SEED_SESSION];
+const RESTORE = 'UPDATE game_record SET result = ? WHERE session_id = ?';
+const RESTORE_ARGS = ['win', SEED_SESSION];
 
 const conn = await mysql.createConnection(dbConnectionOptions(env));
 
@@ -33,7 +36,7 @@ function runAudit(label) {
 let exitCode = 0;
 try {
   // 负向：改脏记录侧（统计侧 win_count+1 会被 CHECK 约束 chk_stats_sum_equals_total 拦下）
-  await conn.query(CORRUPT);
+  await conn.query(CORRUPT, CORRUPT_ARGS);
   if (runAudit('负向：记录 result 改脏后')) {
     console.error('负向用例失败：记录被改脏但对账仍通过——audit 的不一致检测失效！');
     exitCode = 1;
@@ -44,7 +47,7 @@ try {
 } finally {
   // 无条件恢复：任何失败路径（对账异常 / DB 抖动 / 进程中断前的异常）都不留脏数据
   try {
-    await conn.query(RESTORE);
+    await conn.query(RESTORE, RESTORE_ARGS);
   } catch (error) {
     console.error('恢复失败，对账库可能残留不一致数据：', error);
     exitCode = 1;

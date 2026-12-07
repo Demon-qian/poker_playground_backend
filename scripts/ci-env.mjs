@@ -11,7 +11,10 @@ export function loadCiEnv() {
   try {
     for (const line of readFileSync(new URL('../.env', import.meta.url), 'utf8').split('\n')) {
       const m = line.match(/^([A-Z_]+)=(.*)$/);
-      if (m && env[m[1]] === undefined) env[m[1]] = m[2].trim();
+      // 空值跳过（八评 P0-3）：否则 `DB_PORT=` 会写成空串 → Number('') = 0 连到端口 0
+      if (m && env[m[1]] === undefined && m[2].trim() !== '') {
+        env[m[1]] = m[2].trim();
+      }
     }
   } catch {
     /* CI 环境无 .env */
@@ -32,11 +35,16 @@ export function assertAuditDb(env) {
   return db;
 }
 
-/** 统一连接参数（默认端口与 src/database/data-source.ts 口径一致） */
+/** 统一连接参数（默认端口与 src/database/data-source.ts 口径一致；非法端口直接拒绝） */
 export function dbConnectionOptions(env, { withDatabase = true } = {}) {
+  const port = Number(env.DB_PORT ?? 3306);
+  if (!Number.isInteger(port) || port <= 0) {
+    console.error(`拒绝执行：DB_PORT 非法（${env.DB_PORT ?? '未设置'}）`);
+    process.exit(1);
+  }
   return {
     host: env.DB_HOST ?? 'localhost',
-    port: Number(env.DB_PORT ?? 3306),
+    port,
     user: env.DB_USERNAME,
     password: env.DB_PASSWORD,
     ...(withDatabase ? { database: env.DB_DATABASE } : {}),

@@ -49,7 +49,9 @@
 - 残余放宽仅两处：`no-empty-object-type` off（长期豁免）+ 测试 override 块
 - 运维脚本：`scripts/*.mjs` 不在 tsconfig project 内，走 `disableTypeChecked` 块（基础 lint
   照跑）；**`languageOptions` 必须写在 `...disableTypeChecked` 展开之后**——否则 globals
-  被 tseslint 的默认语言配置覆盖，`process`/`console` 会冒 no-undef（2026-12-07 踩坑留痕）
+  被 tseslint 的默认语言配置覆盖，`process`/`console` 会冒 no-undef（2026-12-07 踩坑留痕）。
+  **新增 `scripts/*.mjs` 文件后必须跑一次 `npm run lint` 确认基础 lint 能通过**（该块只关类型
+  感知规则，`m[2].trim()` 这类对 `RegExpMatchArray` 的操作不受类型检查，是有意取舍）。
 
 ## 5. 第一档（2026-12-06 开启）
 
